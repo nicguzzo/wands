@@ -7,6 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Rotation;
 import net.nicguzzo.wands.WandsMod;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.items.WandItem;
 import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.modes.*;
 
@@ -1038,8 +1039,8 @@ public class WandProps {
 
     static public Direction.Axis getAxis(ItemStack stack) {
         Direction.Axis axis = Direction.Axis.Y;
-        CompoundTag tag = Compat.getTags(stack);
         if (WandUtils.is_wand(stack)) {
+            CompoundTag tag = Compat.getTags(stack);
             int p = Compat.getInt(tag,"axis").orElse(0);
             if (p >= 0 && p < axes.length) axis = axes[p];
         }
@@ -1110,5 +1111,153 @@ public class WandProps {
     static public void decGrid(ItemStack stack, Value v, int dec, int limit) {
         int current = getVal(stack, v);
         setGridVal(stack, v, current - dec, limit);
+    }
+
+    /**
+     * Copies only valid, allowlisted wand property keys from src onto dst,
+     * preserving all unrelated NBT/components on dst (durability, enchantments, custom data, etc.).
+     */
+    static public void copyProps(ItemStack src, ItemStack dst) {
+        if (!WandUtils.is_wand(src) || !WandUtils.is_wand(dst)) {
+            return;
+        }
+        CompoundTag srcTag = Compat.getExistingTags(src);
+        if (srcTag == null) {
+            return;
+        }
+        WandItem dstWand = (WandItem) dst.getItem();
+        CompoundTag dstTag = Compat.getTags(dst);
+        boolean changed = false;
+
+        for (Flag flag : Flag.values()) {
+            String key = flag.toString();
+            if (srcTag.contains(key)) {
+                dstTag.putBoolean(key, Compat.getBoolean(srcTag, key).orElse(flag.get_default()));
+                changed = true;
+            }
+        }
+
+        int curGridM = dstTag.contains(Value.GRIDM.toString())
+                ? Compat.getInt(dstTag, Value.GRIDM.toString()).orElse(Value.GRIDM.min)
+                : Value.GRIDM.min;
+        int curGridN = dstTag.contains(Value.GRIDN.toString())
+                ? Compat.getInt(dstTag, Value.GRIDN.toString()).orElse(Value.GRIDN.min)
+                : Value.GRIDN.min;
+        boolean hasGridM = srcTag.contains(Value.GRIDM.toString());
+        boolean hasGridN = srcTag.contains(Value.GRIDN.toString());
+        for (Value v : Value.values()) {
+            if (v == Value.GRIDM || v == Value.GRIDN) {
+                continue;
+            }
+            String key = v.toString();
+            if (srcTag.contains(key)) {
+                int n = Compat.getInt(srcTag, key).orElse(v.def);
+                if (n > v.max) n = v.max;
+                if (n < v.min) n = v.min;
+                dstTag.putInt(key, n);
+                changed = true;
+            }
+        }
+        if (hasGridM || hasGridN) {
+            int newM = hasGridM ? Compat.getInt(srcTag, Value.GRIDM.toString()).orElse(Value.GRIDM.min) : curGridM;
+            int newN = hasGridN ? Compat.getInt(srcTag, Value.GRIDN.toString()).orElse(Value.GRIDN.min) : curGridN;
+            newM = Math.max(Value.GRIDM.min, Math.min(Value.GRIDM.max, newM));
+            newN = Math.max(Value.GRIDN.min, Math.min(Value.GRIDN.max, newN));
+            if (newM * newN <= dstWand.limit) {
+                if (hasGridM) {
+                    dstTag.putInt(Value.GRIDM.toString(), newM);
+                    changed = true;
+                }
+                if (hasGridN) {
+                    dstTag.putInt(Value.GRIDN.toString(), newN);
+                    changed = true;
+                }
+            }
+        }
+
+        if (srcTag.contains("mode")) {
+            int m = Compat.getInt(srcTag, "mode").orElse(0);
+            if (m >= 0 && m < modes.length) {
+                Mode mode = modes[m];
+                boolean allowed = true;
+                if (mode == Mode.BLAST && (!dstWand.can_blast || (WandsMod.config != null && !WandsMod.config.enable_blast_mode))) {
+                    allowed = false;
+                }
+                if (mode == Mode.VEIN && WandsMod.config != null && !WandsMod.config.enable_vein_mode) {
+                    allowed = false;
+                }
+                if (allowed) {
+                    dstTag.putInt("mode", m);
+                    changed = true;
+                }
+            }
+        }
+        if (srcTag.contains("orientation")) {
+            int o = Compat.getInt(srcTag, "orientation").orElse(0);
+            if (o >= 0 && o < orientations.length) {
+                dstTag.putInt("orientation", o);
+                changed = true;
+            }
+        }
+        if (srcTag.contains("plane")) {
+            int p = Compat.getInt(srcTag, "plane").orElse(0);
+            if (p >= 0 && p < planes.length) {
+                dstTag.putInt("plane", p);
+                changed = true;
+            }
+        }
+        if (srcTag.contains("rotation")) {
+            int r = Compat.getInt(srcTag, "rotation").orElse(0);
+            if (r >= 0 && r < rotations.length) {
+                dstTag.putInt("rotation", r);
+                changed = true;
+            }
+        }
+        if (srcTag.contains("block_rotation")) {
+            int r = Compat.getInt(srcTag, "block_rotation").orElse(0);
+            if (r >= 0 && r < rotations.length) {
+                dstTag.putInt("block_rotation", r);
+                changed = true;
+            }
+        }
+        boolean disableDestroyReplace = WandsMod.config != null && WandsMod.config.disable_destroy_replace;
+        if (srcTag.contains("action")) {
+            int a = Compat.getInt(srcTag, "action").orElse(0);
+            if (a >= 0 && a < actions.length) {
+                if (disableDestroyReplace && (actions[a] == Action.DESTROY || actions[a] == Action.REPLACE)) {
+                    a = Action.PLACE.ordinal();
+                }
+                dstTag.putInt("action", a);
+                changed = true;
+            }
+        }
+        if (srcTag.contains("preferred_action")) {
+            int a = Compat.getInt(srcTag, "preferred_action").orElse(0);
+            if (a >= 0 && a < actions.length) {
+                if (disableDestroyReplace && (actions[a] == Action.DESTROY || actions[a] == Action.REPLACE)) {
+                    a = Action.PLACE.ordinal();
+                }
+                dstTag.putInt("preferred_action", a);
+                changed = true;
+            }
+        }
+        if (srcTag.contains("axis")) {
+            int a = Compat.getInt(srcTag, "axis").orElse(0);
+            if (a >= 0 && a < axes.length) {
+                dstTag.putInt("axis", a);
+                changed = true;
+            }
+        }
+        if (srcTag.contains("state_mode")) {
+            int sm = Compat.getInt(srcTag, "state_mode").orElse(0);
+            if (sm >= 0 && sm < state_modes.length) {
+                dstTag.putInt("state_mode", sm);
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            Compat.saveCustomData(dst, dstTag);
+        }
     }
 }

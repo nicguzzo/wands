@@ -428,7 +428,7 @@ public class Wand {
     public void do_or_preview(Player player, Level level, BlockState block_state, BlockPos pos, Direction side,
                               Vec3 hit, ItemStack wand_stack, WandItem wand_item,
                               boolean prnt) {
-        if (wand_stack == null || wand_item == null)
+        if (!WandUtils.is_wand(wand_stack) || wand_item == null)
             return;
         this.limit = wand_item.limit;
         if (limit > WandsConfig.max_limit) {
@@ -1795,7 +1795,7 @@ public class Wand {
     }
 
     void check_advancements() {
-        if (!creative && WandsMod.config.check_advancements && !level.isClientSide()) {
+        if (!creative && WandsMod.config.check_advancements && !level.isClientSide() && WandUtils.is_wand(wand_stack)) {
             PlayerAdvancements advs = ((ServerPlayer) player).getAdvancements();
 
             MinecraftServer server = player.level().getServer();
@@ -1936,7 +1936,7 @@ public class Wand {
     }
 
     private boolean wand_would_break() {
-        if (this.wand_stack == null) {
+        if (!WandUtils.is_wand(this.wand_stack)) {
             return true;
         }
         this.allow_wand_to_break = false;

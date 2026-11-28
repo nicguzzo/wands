@@ -17,10 +17,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -587,6 +590,90 @@ public class WandGameTests implements FabricGameTest {
                 test.getLevel().getBlockState(test.absolutePos(ore)).is(Blocks.IRON_ORE)).count();
         test.assertTrue(remaining == 1, "Expected two ores to break but got " + (vein.size() - remaining));
         test.assertBlockPresent(Blocks.AIR, seed);
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void wandPacketIgnoresNonWandAndPreservesItemData(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+
+        // 1. Main hand holds an enchanted, damaged pickaxe with repair cost and custom data (e.g. after hotbar switch)
+        var pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        var efficiency = test.getLevel().registryAccess()
+                .registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(Enchantments.EFFICIENCY);
+        pickaxe.enchant(efficiency, 5);
+        pickaxe.setDamageValue(12);
+        pickaxe.set(DataComponents.REPAIR_COST, 7);
+        var pickaxeExtra = new CompoundTag();
+        pickaxeExtra.putString("other_mod", "keep_me");
+        CustomData.set(DataComponents.CUSTOM_DATA, pickaxe, pickaxeExtra);
+        player.setItemInHand(InteractionHand.MAIN_HAND, pickaxe);
+
+        var diamondWandPayload = new ItemStack(BuiltInRegistries.ITEM.get(WandsMod.diamond_wand_id.id()));
+        WandProps.setMode(diamondWandPayload, WandProps.Mode.FILL);
+        WandProps.setVal(diamondWandPayload, WandProps.Value.MULTIPLIER, 8);
+
+        Networking.ReceiveWandPacket(player, diamondWandPayload);
+
+        test.assertTrue(pickaxe.getEnchantments().getLevel(efficiency) == 5,
+                "WandPacket wiped pickaxe enchantments");
+        test.assertTrue(pickaxe.getDamageValue() == 12,
+                "WandPacket overwrote pickaxe durability");
+        test.assertTrue(Integer.valueOf(7).equals(pickaxe.get(DataComponents.REPAIR_COST)),
+                "WandPacket overwrote pickaxe repair cost");
+        var afterPickData = pickaxe.get(DataComponents.CUSTOM_DATA);
+        test.assertTrue(afterPickData != null
+                        && "keep_me".equals(afterPickData.copyTag().getString("other_mod"))
+                        && !afterPickData.copyTag().contains("mode"),
+                "WandPacket overwrote pickaxe custom data");
+
+        // 2. Main hand holds a wooden wand, client sends a diamond wand payload -> ignored
+        var woodenWand = new ItemStack(BuiltInRegistries.ITEM.get(WandsMod.wooden_wand_id.id()));
+        woodenWand.setDamageValue(3);
+        woodenWand.set(DataComponents.CUSTOM_NAME, Component.literal("My Wand"));
+        var wandExtra = new CompoundTag();
+        wandExtra.putString("other_mod", "preserve_me");
+        CustomData.set(DataComponents.CUSTOM_DATA, woodenWand, wandExtra);
+        player.setItemInHand(InteractionHand.MAIN_HAND, woodenWand);
+
+        Networking.ReceiveWandPacket(player, diamondWandPayload);
+        test.assertTrue(WandProps.getMode(woodenWand) == WandProps.Mode.DIRECTION,
+                "Mismatched wand tier payload should be ignored");
+
+        // 3. Matching wooden wand payload applies only allowlisted & validated wand props
+        var woodenPayload = new ItemStack(BuiltInRegistries.ITEM.get(WandsMod.wooden_wand_id.id()));
+        var payloadTag = new CompoundTag();
+        payloadTag.putInt("mode", WandProps.Mode.FILL.ordinal());
+        payloadTag.putInt(WandProps.Value.MULTIPLIER.toString(), 999);
+        payloadTag.putBoolean(WandProps.Flag.RFILLED.toString(), false);
+        payloadTag.putString("injected", "nope");
+        CustomData.set(DataComponents.CUSTOM_DATA, woodenPayload, payloadTag);
+
+        Networking.ReceiveWandPacket(player, woodenPayload);
+        test.assertTrue(WandProps.getMode(woodenWand) == WandProps.Mode.FILL,
+                "Valid mode was not synced");
+        test.assertTrue(WandProps.getVal(woodenWand, WandProps.Value.MULTIPLIER) == WandProps.Value.MULTIPLIER.max,
+                "Out-of-range value was not clamped");
+        test.assertFalse(WandProps.getFlag(woodenWand, WandProps.Flag.RFILLED),
+                "Valid flag was not synced");
+        test.assertTrue(woodenWand.getDamageValue() == 3,
+                "WandPacket overwrote wand durability");
+        test.assertTrue(Component.literal("My Wand").equals(woodenWand.get(DataComponents.CUSTOM_NAME)),
+                "WandPacket overwrote wand custom name");
+        var syncedTag = woodenWand.get(DataComponents.CUSTOM_DATA).copyTag();
+        test.assertTrue("preserve_me".equals(syncedTag.getString("other_mod")) && !syncedTag.contains("injected"),
+                "WandPacket failed to preserve unrelated custom data or allowed injected keys");
+
+        // 4. Disallowed BLAST mode on a wooden wand is rejected
+        var blastPayload = new ItemStack(BuiltInRegistries.ITEM.get(WandsMod.wooden_wand_id.id()));
+        var blastTag = new CompoundTag();
+        blastTag.putInt("mode", WandProps.Mode.BLAST.ordinal());
+        CustomData.set(DataComponents.CUSTOM_DATA, blastPayload, blastTag);
+        Networking.ReceiveWandPacket(player, blastPayload);
+        test.assertTrue(WandProps.getMode(woodenWand) == WandProps.Mode.FILL,
+                "Wooden wand should not accept BLAST mode");
+
         test.succeed();
     }
 }

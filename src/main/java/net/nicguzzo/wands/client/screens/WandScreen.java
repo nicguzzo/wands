@@ -30,6 +30,7 @@ import net.nicguzzo.wands.wand.WandMode;
 import net.nicguzzo.wands.wand.WandProps;
 import net.nicguzzo.wands.wand.WandProps.Value;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.utils.WandUtils;
 
 import org.jetbrains.annotations.NotNull;
 //?if < 26.3 {
@@ -243,16 +244,17 @@ public class WandScreen extends Screen {
             .withOnChange(value -> syncWandValue(val, value));
     }
 
+    private boolean isHoldingMainHandWand() {
+        return Minecraft.getInstance().player != null
+            && WandUtils.is_wand(Minecraft.getInstance().player.getMainHandItem());
+    }
+
     /** Get the player's actual held wand item (not the menu's copy) */
     private ItemStack getPlayerHeldWand() {
         if (Minecraft.getInstance().player != null) {
             ItemStack mainHand = Minecraft.getInstance().player.getMainHandItem();
-            if (mainHand.getItem() instanceof WandItem) {
+            if (WandUtils.is_wand(mainHand)) {
                 return mainHand;
-            }
-            ItemStack offHand = Minecraft.getInstance().player.getOffhandItem();
-            if (offHand.getItem() instanceof WandItem) {
-                return offHand;
             }
         }
         return wandStack;  // Fallback to menu's copy
@@ -277,7 +279,9 @@ public class WandScreen extends Screen {
 
     /** Sync wand to server and force client redraw */
     private void syncWand(ItemStack wand) {
-        ClientNetworking.SendWand(wand);
+        if (isHoldingMainHandWand() && WandUtils.is_wand(wand)) {
+            ClientNetworking.SendWand(wand);
+        }
         forceClientRedraw();
     }
 
@@ -360,8 +364,10 @@ public class WandScreen extends Screen {
         Btn btn = new Btn(0, 0, Tabs.TAB_SIZE, Tabs.TAB_SIZE, label, (mouseX, mouseY) -> {
             isToolsTabSelected = false;
             ItemStack actualWand = getPlayerHeldWand();
-            WandProps.switchMode(actualWand, mode);
-            ClientNetworking.SendWand(actualWand);
+            if (isHoldingMainHandWand() && WandUtils.is_wand(actualWand)) {
+                WandProps.switchMode(actualWand, mode);
+                ClientNetworking.SendWand(actualWand);
+            }
         });
         btn.withTooltip(Compat.translatable(titleKey), Compat.translatable(descKey));
         return btn;
@@ -905,27 +911,16 @@ public class WandScreen extends Screen {
         // This ensures we read the current values, not stale ones
         if (Minecraft.getInstance().player != null) {
             ItemStack mainHand = Minecraft.getInstance().player.getMainHandItem();
-            if (mainHand.getItem() instanceof WandItem) {
+            if (WandUtils.is_wand(mainHand)) {
                 wandStack = mainHand;
-            } else {
-                ItemStack offHand = Minecraft.getInstance().player.getOffhandItem();
-                if (offHand.getItem() instanceof WandItem) {
-                    wandStack = offHand;
-                }
             }
         }
 
-        if(wandStack==null){
+        if (!WandUtils.is_wand(wandStack)) {
+            onClose();
             return;
         }
-        if(wandStack.getItem() instanceof WandItem){
-            wandItem =(WandItem)wandStack.getItem();
-        }else{
-            return;
-        }
-        if(wandItem ==null){
-            return;
-        }
+        wandItem = (WandItem) wandStack.getItem();
         screenXOffset = WandsMod.config.wand_screen_x_offset;
         screenYOffset = WandsMod.config.wand_screen_y_offset;
 
@@ -1072,6 +1067,14 @@ public class WandScreen extends Screen {
         }
     }
     @Override
+    public void tick() {
+        super.tick();
+        if (!isHoldingMainHandWand()) {
+            onClose();
+        }
+    }
+
+    @Override
     //?if >=26.1 {
     public void extractBackground(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta){
         super.extractBackground(gui, mouseX, mouseY, delta);
@@ -1079,6 +1082,9 @@ public class WandScreen extends Screen {
     /*public void render(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta){
         super.render(gui, mouseX, mouseY, delta);
     *///?}
+        if (wandItem == null || modeTabs == null) {
+            return;
+        }
         // Draw semi-transparent background panel (extends to bottom with same margin as top/sides)
         // Tabs have no left/right inner padding, section has INNER_PADDING
         Section visibleContent = isToolsTabSelected ? toolsSection : modeOptionsSection;

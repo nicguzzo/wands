@@ -10,10 +10,14 @@ import net.minecraft.world.phys.Vec3;
 import net.nicguzzo.wands.client.render.ClientRender;
 import net.nicguzzo.wands.networking.ClientNetworking;
 import net.nicguzzo.wands.networking.Networking;
+import net.nicguzzo.wands.utils.WandUtils;
 
 public class Interaction {
 
     public static boolean onClick(Level level, BlockPos pos, Direction side,Vec3 hit, ItemStack stack){
+        if (!WandUtils.is_wand(stack)) {
+            return false;
+        }
         WandProps.Mode mode = WandProps.getMode(stack);
         // Only apply INCSELBLOCK offset for modes that show the toggle
         boolean inc_sel = WandProps.getFlag(stack, WandProps.Flag.INCSELBLOCK);
@@ -81,7 +85,7 @@ public class Interaction {
         return true;
     }
     public static boolean onAirClick(Level level, ItemStack stack){
-        if(ClientRender.wand.lastHitResult==null)
+        if (!WandUtils.is_wand(stack) || ClientRender.wand.lastHitResult==null)
             return false;
         boolean hasBlockTarget = ClientRender.wand.lastHitResult.getType() == HitResult.Type.BLOCK;
         boolean missedTarget =  ClientRender.wand.lastHitResult.getType() == HitResult.Type.MISS;

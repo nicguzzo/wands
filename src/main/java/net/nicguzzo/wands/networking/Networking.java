@@ -17,8 +17,6 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.CustomData;
 //? } else {
 /*import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -449,6 +447,20 @@ public class Networking {
         WandsMod.process_palette(player, next_mode,toggle_rotate,grad_h);
     }
 
+    public static void ReceiveWandPacket(Player player, ItemStack clientStack) {
+        if (player == null) {
+            return;
+        }
+        ItemStack wand_stack = player.getMainHandItem();
+        if (!WandUtils.is_wand(wand_stack) || !WandUtils.is_wand(clientStack)) {
+            return;
+        }
+        if (wand_stack.getItem() != clientStack.getItem()) {
+            return;
+        }
+        WandProps.copyProps(clientStack, wand_stack);
+    }
+
     public static void ReceivePosPacket(ServerPlayer player, Direction side,boolean has_p1,boolean has_p2,BlockPos p1, BlockPos p2, Vec3 hit, long seed) {
 
         if (player == null) {
@@ -696,12 +708,7 @@ public class Networking {
                 });
                 ServerPlayNetworking.registerGlobalReceiver(Networking.WandPacket.TYPE,(payload, context) -> {
                     context.server().execute(()->{
-                        ItemStack wand_stack = context.player().getMainHandItem();
-                        var custom_data=payload.item_stack().get(DataComponents.CUSTOM_DATA);
-                        if(custom_data!=null) {
-                            CompoundTag tag = custom_data.copyTag();
-                            CustomData.set(DataComponents.CUSTOM_DATA, wand_stack, tag);
-                        }
+                        Networking.ReceiveWandPacket(context.player(), payload.item_stack());
                     });
                 });
                 ServerPlayNetworking.registerGlobalReceiver(Networking.BlueprintActionPacket.TYPE,(payload, context) -> {
@@ -774,11 +781,7 @@ public class Networking {
             ServerPlayNetworking.registerGlobalReceiver(Networking.WAND_PACKET.id(), (server,player, handler, buf, responseSender) -> {
                 ItemStack item=buf.readItem();
                 server.execute(() -> {
-                    ItemStack wand_stack=player.getMainHandItem();
-                    CompoundTag tag=item.getTag();
-                    if(tag!=null) {
-                        wand_stack.setTag(tag);
-                    }
+                    Networking.ReceiveWandPacket(player, item);
                 });
             });
             //?}
@@ -810,12 +813,7 @@ public class Networking {
             });
             registrar.playToServer(Networking.WandPacket.TYPE, Networking.WandPacket.STREAM_CODEC, (payload, context) -> {
                 context.enqueueWork(()->{
-                    ItemStack wand_stack = context.player().getMainHandItem();
-                    var custom_data=payload.item_stack().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-                    if(custom_data!=null) {
-                        CompoundTag tag = custom_data.copyTag();
-                        net.minecraft.world.item.component.CustomData.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, wand_stack, tag);
-                    }
+                    Networking.ReceiveWandPacket(context.player(), payload.item_stack());
                 });
             });
             registrar.playToServer(Networking.BlueprintActionPacket.TYPE, Networking.BlueprintActionPacket.STREAM_CODEC, (payload, context) -> {
@@ -936,11 +934,7 @@ public class Networking {
                         WandsMod.process_keys(player, key, shift, alt);
                     } else if (pid.equals(Networking.WAND_PACKET.id())) {
                         ItemStack item = buf.readItem();
-                        ItemStack wand_stack = player.getMainHandItem();
-                        CompoundTag tag = item.getTag();
-                        if (tag != null) {
-                            wand_stack.setTag(tag);
-                        }
+                        Networking.ReceiveWandPacket(player, item);
                     } else if (pid.equals(Networking.BLUEPRINT_ACTION_PACKET.id())) {
                         int action = buf.readInt();
                         String arg1 = buf.readUtf();

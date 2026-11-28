@@ -12,6 +12,7 @@ import net.nicguzzo.wands.client.screens.WandScreen;
 import net.nicguzzo.wands.compat.RcId;
 import net.nicguzzo.wands.items.WandItem;
 import net.nicguzzo.wands.networking.ClientNetworking;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.WandProps;
 //?if < 26.3 {
 import org.lwjgl.glfw.GLFW;
@@ -383,13 +384,15 @@ public class ModeSelectorScreen extends Screen {
     }
 
     private static void tapToggle(Minecraft client, ItemStack wand) {
-        boolean canBlast = wand.getItem() instanceof WandItem && ((WandItem) wand.getItem()).can_blast;
+        if (!WandUtils.is_wand(wand)) return;
+        boolean canBlast = ((WandItem) wand.getItem()).can_blast;
         WandProps.nextMode(wand, canBlast);
         ClientNetworking.SendWand(wand);
         showModeMessage(client, wand);
     }
 
     private static void commitMode(ItemStack wand, WandProps.Mode mode) {
+        if (!WandUtils.is_wand(wand)) return;
         WandProps.switchMode(wand, mode);
         ClientNetworking.SendWand(wand);
         showModeMessage(Minecraft.getInstance(), wand);

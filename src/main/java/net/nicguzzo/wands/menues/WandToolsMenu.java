@@ -18,6 +18,7 @@ import net.nicguzzo.wands.compat.Compat;
 import net.nicguzzo.wands.items.WandItem;
 
 import net.nicguzzo.wands.networking.Networking;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.PlayerWand;
 import net.nicguzzo.wands.wand.Wand;
 import org.apache.commons.lang3.ArrayUtils;
@@ -122,7 +123,7 @@ public class WandToolsMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return wand.getItem() instanceof WandItem;
+        return WandUtils.is_wand(wand);
     }
 
     @Override
@@ -137,7 +138,7 @@ public class WandToolsMenu extends AbstractContainerMenu {
             if(player.level().isClientSide()) {
                 return;
             }
-            if(actionType == ContainerInput.PICKUP && slotIndex>=0 && slotIndex<36 && this.wand!=null){
+            if(actionType == ContainerInput.PICKUP && slotIndex>=0 && slotIndex<36 && WandUtils.is_wand(this.wand)){
                 Wand wnd= PlayerWand.get(player);
                 if(wnd!=null && wnd.player_data!=null){
                     if(button==0) {

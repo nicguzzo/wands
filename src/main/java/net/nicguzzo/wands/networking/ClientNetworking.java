@@ -27,6 +27,7 @@ import net.nicguzzo.wands.WandsMod;
 import net.nicguzzo.wands.client.WandsModClient;
 import net.nicguzzo.wands.client.render.ClientRender;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.PlayerWand;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandProps;
@@ -251,6 +252,9 @@ public class ClientNetworking {
         *///?}
     }
     public static void SendWand(ItemStack item) {
+        if (!WandUtils.is_wand(item)) {
+            return;
+        }
         //? if >= 1.20.5 {
             //? if fabric {
             ClientPlayNetworking.send( new Networking.WandPacket(item));

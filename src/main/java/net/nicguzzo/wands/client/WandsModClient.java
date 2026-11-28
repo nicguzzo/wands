@@ -224,7 +224,7 @@ public class WandsModClient {
                     if (!any) any = true;
 
                     // MENU without shift: open wand settings client-side
-                    if (key == WandsMod.WandKeys.MENU && !Compat.hasShiftDown()) {
+                    if (key == WandsMod.WandKeys.MENU && !Compat.hasShiftDown() && holdingWand) {
                         //?if >=26.2 {
                         /*client.gui.setScreen(new WandScreen(mainHand));
                         *///?}else{

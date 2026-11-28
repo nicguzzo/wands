@@ -408,6 +408,16 @@ public class Compat {
         }
         //? }
     }
+    static public CompoundTag getExistingTags(ItemStack stack){
+        //? if < 1.20.5 {
+
+            /*return stack.getTag();
+
+        *///? } else {
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null ? data.copyTag() : null;
+        //? }
+    }
     static public void toast(Toast toast){
         //? if >= 26.2 {
         /*Minecraft.getInstance().gui.toastManager().addToast(toast);
