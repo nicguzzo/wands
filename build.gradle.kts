@@ -284,17 +284,17 @@ modstitch {
 
     // ModDevGradle (NeoForge, Forge, Forgelike)
     moddevgradle {
+        // NFRT 2.0.31 scales Vineflower's -Xmx with CPU core count (avoiding 4G OOMs on high-core CPUs)
+        // and fixes the anonymous HolderSet.contents() override on MC 26.3.
+        project.extensions.configure<net.neoforged.nfrtgradle.NeoFormRuntimeExtension> {
+            version.set("2.0.31")
+        }
+
         if (sc.current.project.endsWith("neoforge")) {
 
             if (sc.current.parsed eq "1.21.1") { neoFormVersion = "1.21.1-20240808.144430" }
             else if (sc.current.parsed eq "26.1.2") { neoFormVersion = "26.1.2-1" }
-            else if (sc.current.parsed eq "26.3") {
-                neoFormVersion = "26.3-1"
-                // Older source transformers miss the anonymous HolderSet.contents() override.
-                project.extensions.configure<net.neoforged.nfrtgradle.NeoFormRuntimeExtension> {
-                    version.set("2.0.31")
-                }
-            }
+            else if (sc.current.parsed eq "26.3") { neoFormVersion = "26.3-1" }
 
             neoForgeVersion = "${property("deps.neoforge")}"
         } else
@@ -441,6 +441,8 @@ publishMods {
         projectId.set("363392")
         accessToken.set(providers.environmentVariable("CF_TOKEN"))
         minecraftVersions.add(minecraft)
+        clientRequired.set(true)
+        serverRequired.set(true)
         requires("cloth-config")
         if (modstitch.isLoom) {
             requires("fabric-api")
