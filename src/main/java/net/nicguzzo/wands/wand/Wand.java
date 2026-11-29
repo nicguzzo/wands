@@ -696,14 +696,11 @@ public class Wand {
                         if (item != null) {
                             pa = block_accounting.get(item);
                         }
-                        int cost = materialCost(block_buffer.state[a]);
-                        if ((destroy || use || creative || has_empty_bucket ||
-                                (has_water_bucket && inventory.n_water_buckets_in_inventory>0) ||
-                                (pa != null && cost <= pa.in_player - pa.placed))//survival has blocks in inventory
-                        ) {
-                            if (place_block(tmp_pos, block_buffer.state[a])) {
-                                if (pa != null)
-                                    pa.placed += cost;
+                        boolean needsMaterials = !destroy && !use && !creative && !has_empty_bucket && !has_water_bucket;
+                        if (destroy || use || creative || has_empty_bucket ||
+                                (has_water_bucket && inventory.n_water_buckets_in_inventory > 0) ||
+                                (pa != null && pa.placed < pa.in_player)) {
+                            if (place_block(tmp_pos, block_buffer.state[a], needsMaterials ? pa : null)) {
                                 placed++;
                             }
                         }
@@ -858,21 +855,59 @@ public class Wand {
             Item item = block_buffer.item[i];
             if (state == null || item == null) continue;
             BlockPos pos = block_buffer.get(i);
-            if (!has_bucket && !replace && replace_mode != 2 && !can_place(level.getBlockState(pos), pos)) {
+            BlockState existing = level.getBlockState(pos);
+            if (!has_bucket && !replace && replace_mode != 2 && !can_place(existing, pos)) {
                 block_buffer.state[i] = null;
                 block_buffer.item[i] = null;
                 continue;
             }
             if (!creative && !has_empty_bucket && !has_water_bucket) {
-                block_accounting.computeIfAbsent(item, ignored -> new BlockAccounting()).needed += materialCost(state);
+                BlockPos targetPos = pos;
+                BlockState resolved = state;
+                if (!has_bucket) {
+                    if (state.getBlock() instanceof SnowLayerBlock) {
+                        BlockState below = level.getBlockState(pos.below());
+                        if (below.getBlock() instanceof SnowLayerBlock && below.getValue(SnowLayerBlock.LAYERS) < 8) {
+                            targetPos = pos.below();
+                            existing = below;
+                            resolved = state.setValue(SnowLayerBlock.LAYERS, below.getValue(SnowLayerBlock.LAYERS) + 1);
+                        }
+                    }
+                    resolved = resolvePlacementState(targetPos, resolved);
+                    if (resolved == null) continue;
+                }
+                boolean needsReplace = (replace_mode == 2) && !existing.isAir() && !replace_fluid(existing);
+                boolean breaksExisting = (replace || needsReplace) && !existing.isAir();
+                block_accounting.computeIfAbsent(item, ignored -> new BlockAccounting()).needed += placementCost(existing, resolved, breaksExisting);
             }
         }
     }
 
+    private int placementCost(BlockState existing, BlockState target, boolean breaksExisting) {
+        int cost = materialCost(target);
+        if (!breaksExisting && !has_bucket && existing != null && target != null && existing.is(target.getBlock())) {
+            int existingCost = materialCost(existing);
+            if (cost > existingCost) {
+                return cost - existingCost;
+            }
+        }
+        return cost;
+    }
+
     private int materialCost(BlockState state) {
         if (state != null && !has_bucket) {
-            if (state.getBlock() instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE) return 2;
-            if (state.getBlock() instanceof SnowLayerBlock) return state.getValue(SnowLayerBlock.LAYERS);
+            Block blk = state.getBlock();
+            if (blk instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE) return 2;
+            if (blk instanceof SnowLayerBlock) return state.getValue(SnowLayerBlock.LAYERS);
+            if (blk instanceof CandleBlock) return state.getValue(CandleBlock.CANDLES);
+            if (blk instanceof SeaPickleBlock) return state.getValue(SeaPickleBlock.PICKLES);
+            if (blk instanceof TurtleEggBlock) return state.getValue(TurtleEggBlock.EGGS);
+            //?if >= 1.21.5 {
+            if (blk instanceof SegmentableBlock seg) return state.getValue(seg.getSegmentAmountProperty());
+            //?} else {
+            /*if (blk instanceof PinkPetalsBlock) return state.getValue(PinkPetalsBlock.AMOUNT);
+            *///?}
+            if (blk instanceof MultifaceBlock) return Math.max(1, MultifaceBlock.availableFaces(state).size());
         }
         return 1;
     }
@@ -960,12 +995,17 @@ public class Wand {
     }
 
     public BlockState get_state(int y, BlockState state_behind_block) {
+        return get_state(pos.getX(), y, pos.getZ(), state_behind_block);
+    }
+
+    public BlockState get_state(int x, int y, int z, BlockState state_behind_block) {
         BlockState st = block_state;
+        BlockPos bp = new BlockPos(x, y, z);
         if (palette.has_palette) {
             int min_y = Compat.isInsideBuildHeight(level,block_buffer.min_y) ? block_buffer.min_y : 0;
             int max_y = Compat.isInsideBuildHeight(level,block_buffer.max_y) ? block_buffer.max_y : 0;
 
-            st = palette.get_state(this, min_y, max_y, y);
+            st = palette.get_state(this, min_y, max_y, bp, y);
         } else {
             if (offhand_state != null && !offhand_state.isAir()) {
 
@@ -984,7 +1024,9 @@ public class Wand {
                     }
                 }
             }
-            st = state_for_placement(st, null);
+            if (!destroy && !use) {
+                st = state_for_placement(st, bp);
+            }
         }
 
         return st;
@@ -995,6 +1037,40 @@ public class Wand {
             return state.getBlock().asItem();
         }
         return null;
+    }
+
+    private BlockPlaceContext placementContext(BlockState st, BlockPos bp) {
+        BlockPos target = bp != null ? bp : pos;
+        Vec3 clickLoc = new Vec3(
+                target.getX() + (hit.x - Math.floor(hit.x)),
+                target.getY() + (hit.y - Math.floor(hit.y)),
+                target.getZ() + (hit.z - Math.floor(hit.z))
+        );
+        BlockHitResult hit_res = new BlockHitResult(clickLoc, side, target, true);
+        return new BlockPlaceContext(level, player, InteractionHand.OFF_HAND, st.getBlock().asItem().getDefaultInstance(), hit_res) {
+            {
+                this.replaceClicked = true;
+            }
+        };
+    }
+
+    private BlockState resolvePlacementState(BlockPos blockPos, BlockState state) {
+        if (state == null) return null;
+        Block blk = state.getBlock();
+        if (blk instanceof CrossCollisionBlock || blk instanceof DoorBlock) {
+            BlockHitResult hit_res = new BlockHitResult(
+                    new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 1.0, blockPos.getZ() + 0.5),
+                    side, blockPos, true);
+            BlockPlaceContext pctx = new BlockPlaceContext(level, player, InteractionHand.OFF_HAND,
+                    blk.asItem().getDefaultInstance(), hit_res) {
+                {
+                    this.replaceClicked = true;
+                }
+            };
+            state = blk.getStateForPlacement(pctx);
+            if (state == null) return null;
+        }
+        return state_for_placement(state, blockPos);
     }
 
     BlockState state_for_placement(BlockState st, BlockPos bp) {
@@ -1009,15 +1085,11 @@ public class Wand {
             return blk.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
         }
         if (blk instanceof WallBlock || blk instanceof CrossCollisionBlock) {
-            BlockHitResult hit_res = new BlockHitResult(hit, side, (bp != null ? bp : pos), true);
-            BlockPlaceContext pctx = new BlockPlaceContext(player, InteractionHand.OFF_HAND, st.getBlock().asItem().getDefaultInstance(), hit_res);
-            return st.getBlock().getStateForPlacement(pctx);
+            return blk.getStateForPlacement(placementContext(st, bp));
         }
         switch (state_mode) {
             case TARGET: {
-                BlockHitResult hit_res = new BlockHitResult(hit, side, (bp != null ? bp : pos), true);
-                BlockPlaceContext pctx = new BlockPlaceContext(player, InteractionHand.OFF_HAND, st.getBlock().asItem().getDefaultInstance(), hit_res);
-                return st.getBlock().getStateForPlacement(pctx);
+                return blk.getStateForPlacement(placementContext(st, bp));
             }
             case APPLY:
             case APPLY_FLIP:
@@ -1044,9 +1116,7 @@ public class Wand {
                         if (blk instanceof RotatedPillarBlock) {
                             return blk.defaultBlockState().setValue(RotatedPillarBlock.AXIS, this.axis);
                         } else {
-                            BlockHitResult hit_res = new BlockHitResult(hit, side, (bp != null ? bp : pos), true);
-                            BlockPlaceContext pctx = new BlockPlaceContext(player, InteractionHand.OFF_HAND, st.getBlock().asItem().getDefaultInstance(), hit_res);
-                            return st.getBlock().getStateForPlacement(pctx);
+                            return blk.getStateForPlacement(placementContext(st, bp));
                         }
                     }
                 }
@@ -1177,7 +1247,7 @@ public class Wand {
         *///?}
     }
 
-    boolean place_block(BlockPos block_pos, BlockState state) {
+    boolean place_block(BlockPos block_pos, BlockState state, BlockAccounting pa) {
         boolean placed = false;
         if (state == null) {
             //log("state is null");
@@ -1198,6 +1268,19 @@ public class Wand {
             return false;
         }
         BlockState st = level.getBlockState(block_pos);
+        boolean needs_replace = (replace_mode == 2) && !st.isAir() && !replace_fluid(st);
+        boolean breaksExisting = destroy || ((replace || needs_replace) && !st.isAir());
+        int cost = 0;
+        if (!destroy && !use) {
+            if (!has_bucket) {
+                state = resolvePlacementState(block_pos, state);
+                if (state == null) return false;
+            }
+            if (pa != null) {
+                cost = placementCost(st, state, breaksExisting);
+                if (cost > pa.in_player - pa.placed) return false;
+            }
+        }
         ClaimDispatch.Action action = ClaimDispatch.Action.PLACE;
         if (destroy || has_empty_bucket) {
             action = ClaimDispatch.Action.BREAK;
@@ -1222,7 +1305,6 @@ public class Wand {
 
         float blocksPerXp = WandsMod.config.blocks_per_xp;
         double xpCost = !creative && blocksPerXp > 0 ? 1.0 / blocksPerXp : 0;
-        boolean needs_replace = (replace_mode == 2) && !st.isAir() && !replace_fluid(st);
         boolean _can_destroy = creative;
         no_tool = false;
         boolean _tool_would_break = false;
@@ -1309,18 +1391,8 @@ public class Wand {
         }
 
         p1_state = state;
-        if (!destroy) {
-            //if(!replace && !blk.canSurvive(state, level, block_pos)){
-            if (!(replace || needs_replace) && !state.canSurvive(level, block_pos)) {
-                return false;
-            }
-            if (blk instanceof CrossCollisionBlock || blk instanceof DoorBlock) {
-                BlockHitResult hit_res = new BlockHitResult(new Vec3(block_pos.getX() + 0.5, block_pos.getY() + 1.0, block_pos.getZ() + 0.5), side, block_pos, true);
-                UseOnContext uctx = new UseOnContext(player, InteractionHand.OFF_HAND, hit_res);
-                BlockPlaceContext pctx = new BlockPlaceContext(uctx);
-                state = state.getBlock().getStateForPlacement(pctx);
-                if (state == null) return false;
-            }
+        if (!destroy && !use && !(replace || needs_replace) && !state.canSurvive(level, block_pos)) {
+            return false;
         }
 
         if (use && digger_item != null && (has_hoe || has_shovel || has_axe || has_shear || creative)) {
@@ -1360,12 +1432,9 @@ public class Wand {
         }
 
         if (state == null) return false;
-        BlockState multipartPlacement = null;
         if (!destroy && !use && ClaimDispatch.placesOtherHalf(state)) {
             // Preflight both positions before Survival replacement destroys the old block.
-            multipartPlacement = state_for_placement(state, block_pos);
-            if (multipartPlacement == null) return false;
-            if (!ClaimDispatch.canPlaceOtherHalf((ServerLevel) level, block_pos, player, multipartPlacement)) {
+            if (!ClaimDispatch.canPlaceOtherHalf((ServerLevel) level, block_pos, player, state)) {
                 claimDenied = true;
                 return false;
             }
@@ -1377,8 +1446,7 @@ public class Wand {
                 state = level.getFluidState(block_pos).createLegacyBlock();
             } else {
                 if (use) return false;
-                state = multipartPlacement != null ? multipartPlacement : state_for_placement(state, block_pos);
-                if (state == null || !state.canSurvive(level, block_pos)) return false;
+                if (!state.canSurvive(level, block_pos)) return false;
             }
             BlockPos doorPartner = doorPartnerForEdit(block_pos, before.state(), state);
             BlockSnapshot partnerBefore = doorPartner == null ? null : BlockSnapshot.capture(level, doorPartner);
@@ -1393,14 +1461,12 @@ public class Wand {
             return true;
         }
 
-        boolean breaksExisting = destroy || ((replace || needs_replace) && !st.isAir());
         if (breaksExisting && !_can_destroy) return false;
         boolean dropLoot = breaksExisting && WandsMod.config.destroy_in_survival_drop;
         if (destroy) {
             placed = destroyBlock(block_pos, dropLoot);
         } else if (!use) {
-            state = multipartPlacement != null ? multipartPlacement : state_for_placement(state, block_pos);
-            if (state == null || !state.canSurvive(level, block_pos)) return false;
+            if (!state.canSurvive(level, block_pos)) return false;
             placed = breaksExisting ? changeMinedBlock(block_pos, state, dropLoot)
                     : level.setBlockAndUpdate(block_pos, state);
             if (placed) {
@@ -1408,6 +1474,7 @@ public class Wand {
             }
         }
         if (placed) {
+            if (pa != null) pa.placed += cost;
             if ((destroy || replace || needs_replace) && digger_item != null && !_tool_would_break) {
                 hurt_tool(digger_item, digger_item_slot);
             }

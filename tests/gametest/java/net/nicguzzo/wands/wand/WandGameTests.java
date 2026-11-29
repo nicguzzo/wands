@@ -27,8 +27,14 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.PinkPetalsBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.SeaPickleBlock;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
@@ -673,6 +679,306 @@ public class WandGameTests implements FabricGameTest {
         Networking.ReceiveWandPacket(player, blastPayload);
         test.assertTrue(WandProps.getMode(woodenWand) == WandProps.Mode.FILL,
                 "Wooden wand should not accept BLAST mode");
+
+        test.succeed();
+    }
+
+    private void fillWithSide(GameTestHelper test, ServerPlayer player, Wand wand, WandProps.Action action,
+                              BlockPos start, BlockPos end, Direction side, Vec3 hit, int[] toolSlots) {
+        var pos = test.absolutePos(start);
+        var stack = player.getMainHandItem();
+        WandProps.setMode(stack, WandProps.Mode.FILL);
+        WandProps.setAction(stack, action);
+        wand.player_data = new CompoundTag();
+        wand.player_data.putIntArray("Tools", toolSlots);
+        wand.setP1(pos);
+        wand.setP2(test.absolutePos(end));
+        wand.do_or_preview(player, test.getLevel(), test.getLevel().getBlockState(pos), pos, side,
+                hit, stack, (WandItem) stack.getItem(), false);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void targetModeSlabReplaceDoesNotCascadeDoubleSlabs(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+        var wand = new Wand();
+        wand.drop_on_player = false;
+        player.getInventory().setItem(3, new ItemStack(Items.DIAMOND_SHOVEL));
+        var slabs = new ItemStack(Items.OAK_SLAB, 4);
+        player.setItemInHand(InteractionHand.OFF_HAND, slabs);
+        WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.TARGET);
+
+        var start = new BlockPos(2, 2, 2);
+        var end = start.east(3);
+        test.setBlock(start.west(), Blocks.AIR);
+        for (int i = 0; i < 4; i++) {
+            test.setBlock(start.east(i), Blocks.DIRT);
+        }
+
+        var absStart = test.absolutePos(start);
+        var hit = new Vec3(absStart.getX(), absStart.getY() + 0.2, absStart.getZ() + 0.5);
+        fillWithSide(test, player, wand, WandProps.Action.REPLACE, start, end, Direction.WEST, hit, new int[]{3});
+
+        BlockState bottomOak = Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        for (int i = 0; i < 4; i++) {
+            BlockState placed = test.getLevel().getBlockState(test.absolutePos(start.east(i)));
+            test.assertTrue(placed.equals(bottomOak),
+                    "Expected single bottom oak slab at offset " + i + ", got " + placed);
+        }
+        test.assertTrue(slabs.isEmpty(), "Expected all 4 oak slabs to be consumed, left: " + slabs.getCount());
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void targetModeSlabPlaceOverFlowersDoesNotDuplicateDoubleSlabs(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+        var wand = new Wand();
+        player.getInventory().setItem(2, new ItemStack(Items.STONE_SLAB, 3));
+        WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.TARGET);
+
+        var start = new BlockPos(2, 2, 2);
+        var end = start.east(3);
+        test.setBlock(start.west(), Blocks.AIR);
+        test.setBlock(start.below(), Blocks.DIRT);
+        test.setBlock(start, DOUBLE_SLAB);
+        for (int i = 1; i <= 3; i++) {
+            test.setBlock(start.east(i).below(), Blocks.DIRT);
+            test.setBlock(start.east(i), Blocks.POPPY);
+        }
+
+        var absStart = test.absolutePos(start);
+        var hit = new Vec3(absStart.getX(), absStart.getY() + 0.2, absStart.getZ() + 0.5);
+        fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.WEST, hit, new int[]{1});
+
+        BlockState bottomStone = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        for (int i = 1; i <= 3; i++) {
+            BlockState placed = test.getLevel().getBlockState(test.absolutePos(start.east(i)));
+            test.assertTrue(placed.equals(bottomStone),
+                    "Expected single bottom stone slab over flower at offset " + i + ", got " + placed);
+        }
+        test.assertTrue(player.getInventory().getItem(2).isEmpty(), "Expected 3 stone slabs to be consumed");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void targetModeSlabReplaceOverSingleSlabsChargesDoubleCost(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+        var wand = new Wand();
+        wand.drop_on_player = false;
+        var slabs = new ItemStack(Items.STONE_SLAB, 3);
+        player.setItemInHand(InteractionHand.OFF_HAND, slabs);
+        WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.TARGET);
+
+        BlockState bottomStone = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        var start = new BlockPos(2, 2, 2);
+        var end = start.east();
+        test.setBlock(start, bottomStone);
+        test.setBlock(end, bottomStone);
+
+        boolean previousDrops = WandsMod.config.destroy_in_survival_drop;
+        try {
+            WandsMod.config.destroy_in_survival_drop = true;
+            var absStart = test.absolutePos(start);
+            var hit = new Vec3(absStart.getX() + 0.5, absStart.getY() + 0.5, absStart.getZ() + 0.5);
+            fillWithSide(test, player, wand, WandProps.Action.REPLACE, start, end, Direction.UP, hit, new int[]{1});
+
+            var states = List.of(
+                    test.getLevel().getBlockState(test.absolutePos(start)),
+                    test.getLevel().getBlockState(test.absolutePos(end)));
+            test.assertTrue(states.contains(DOUBLE_SLAB) && states.contains(bottomStone),
+                    "With 3 slabs, only one single slab should upgrade to a double slab, got " + states);
+            test.assertTrue(slabs.getCount() == 1,
+                    "Upgrading one slab to double during replace should spend 2 slabs and leave 1, left " + slabs.getCount());
+        } finally {
+            WandsMod.config.destroy_in_survival_drop = previousDrops;
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void targetModeSingleSlabClickOnTopDoesNotOverchargeAirFill(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+        var wand = new Wand();
+        player.getInventory().setItem(2, new ItemStack(Items.STONE_SLAB, 2));
+        WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.TARGET);
+
+        BlockState bottomStone = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
+        var start = new BlockPos(2, 2, 2);
+        var end = start.east(2);
+        test.setBlock(start, bottomStone);
+        test.setBlock(start.east(), Blocks.AIR);
+        test.setBlock(end, Blocks.AIR);
+
+        var absStart = test.absolutePos(start);
+        var hit = new Vec3(absStart.getX() + 0.5, absStart.getY() + 0.5, absStart.getZ() + 0.5);
+        fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.UP, hit, new int[]{1});
+
+        test.assertTrue(test.getLevel().getBlockState(test.absolutePos(start.east())).equals(bottomStone)
+                        && test.getLevel().getBlockState(test.absolutePos(end)).equals(bottomStone),
+                "Both air blocks should receive single bottom slabs");
+        test.assertTrue(player.getInventory().getItem(2).isEmpty(), "Two single slabs should spend 2 items");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void targetModeSnowReplaceDoesNotCascadeLayers(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+        var wand = new Wand();
+        wand.drop_on_player = false;
+        player.getInventory().setItem(3, new ItemStack(Items.DIAMOND_SHOVEL));
+        var snow = new ItemStack(Items.SNOW, 4);
+        player.setItemInHand(InteractionHand.OFF_HAND, snow);
+        WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.TARGET);
+
+        var start = new BlockPos(2, 2, 2);
+        var end = start.east(3);
+        test.setBlock(start.west(), Blocks.AIR);
+        for (int i = 0; i < 4; i++) {
+            test.setBlock(start.east(i).below(), Blocks.STONE);
+            test.setBlock(start.east(i), Blocks.DIRT);
+        }
+
+        var absStart = test.absolutePos(start);
+        var hit = new Vec3(absStart.getX(), absStart.getY() + 0.2, absStart.getZ() + 0.5);
+        fillWithSide(test, player, wand, WandProps.Action.REPLACE, start, end, Direction.WEST, hit, new int[]{3});
+
+        BlockState singleSnow = Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 1);
+        for (int i = 0; i < 4; i++) {
+            BlockState placed = test.getLevel().getBlockState(test.absolutePos(start.east(i)));
+            test.assertTrue(placed.equals(singleSnow),
+                    "Expected 1-layer snow at offset " + i + ", got " + placed);
+        }
+        test.assertTrue(snow.isEmpty(), "Expected all 4 snow layers to be consumed");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void multiItemCloneBlocksChargeFullItemCount(GameTestHelper test) {
+        // 1. Candles (4 per block): 6 items across 2 air spots -> places 1, leaves 2
+        {
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.CLONE);
+            BlockState fourCandles = Blocks.WHITE_CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 4);
+            var start = new BlockPos(1, 2, 1);
+            var end = start.east();
+            test.setBlock(start.below(), Blocks.STONE);
+            test.setBlock(end.below(), Blocks.STONE);
+            test.setBlock(start, Blocks.AIR);
+            test.setBlock(end, Blocks.AIR);
+            player.getInventory().setItem(2, new ItemStack(Items.WHITE_CANDLE, 6));
+            wand.p1_state = fourCandles;
+            fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(start)), new int[]{1});
+            var states = List.of(test.getLevel().getBlockState(test.absolutePos(start)),
+                    test.getLevel().getBlockState(test.absolutePos(end)));
+            test.assertTrue(states.contains(fourCandles) && states.stream().anyMatch(BlockState::isAir),
+                    "Expected 1 four-candle block placed, got " + states);
+            test.assertTrue(player.getInventory().getItem(2).getCount() == 2,
+                    "Expected 2 candles left, got " + player.getInventory().getItem(2).getCount());
+        }
+
+        // 2. Sea pickles (3 per block): 5 items across 2 air spots -> places 1, leaves 2
+        {
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.CLONE);
+            BlockState threePickles = Blocks.SEA_PICKLE.defaultBlockState()
+                    .setValue(SeaPickleBlock.PICKLES, 3)
+                    .setValue(SeaPickleBlock.WATERLOGGED, false);
+            var start = new BlockPos(1, 2, 2);
+            var end = start.east();
+            test.setBlock(start.below(), Blocks.STONE);
+            test.setBlock(end.below(), Blocks.STONE);
+            test.setBlock(start, Blocks.AIR);
+            test.setBlock(end, Blocks.AIR);
+            player.getInventory().setItem(2, new ItemStack(Items.SEA_PICKLE, 5));
+            wand.p1_state = threePickles;
+            fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(start)), new int[]{1});
+            var states = List.of(test.getLevel().getBlockState(test.absolutePos(start)),
+                    test.getLevel().getBlockState(test.absolutePos(end)));
+            test.assertTrue(states.contains(threePickles) && states.stream().anyMatch(BlockState::isAir),
+                    "Expected 1 three-pickle block placed, got " + states);
+            test.assertTrue(player.getInventory().getItem(2).getCount() == 2,
+                    "Expected 2 sea pickles left, got " + player.getInventory().getItem(2).getCount());
+        }
+
+        // 3. Turtle eggs (3 per block): 5 items across 2 air spots -> places 1, leaves 2
+        {
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.CLONE);
+            BlockState threeEggs = Blocks.TURTLE_EGG.defaultBlockState().setValue(TurtleEggBlock.EGGS, 3);
+            var start = new BlockPos(1, 2, 3);
+            var end = start.east();
+            test.setBlock(start.below(), Blocks.SAND);
+            test.setBlock(end.below(), Blocks.SAND);
+            test.setBlock(start, Blocks.AIR);
+            test.setBlock(end, Blocks.AIR);
+            player.getInventory().setItem(2, new ItemStack(Items.TURTLE_EGG, 5));
+            wand.p1_state = threeEggs;
+            fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(start)), new int[]{1});
+            var states = List.of(test.getLevel().getBlockState(test.absolutePos(start)),
+                    test.getLevel().getBlockState(test.absolutePos(end)));
+            test.assertTrue(states.contains(threeEggs) && states.stream().anyMatch(BlockState::isAir),
+                    "Expected 1 three-egg block placed, got " + states);
+            test.assertTrue(player.getInventory().getItem(2).getCount() == 2,
+                    "Expected 2 turtle eggs left, got " + player.getInventory().getItem(2).getCount());
+        }
+
+        // 4. Pink petals (4 per block): 5 items across 2 air spots -> places 1, leaves 1
+        {
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.CLONE);
+            BlockState fourPetals = Blocks.PINK_PETALS.defaultBlockState().setValue(PinkPetalsBlock.AMOUNT, 4);
+            var start = new BlockPos(4, 2, 1);
+            var end = start.east();
+            test.setBlock(start.below(), Blocks.GRASS_BLOCK);
+            test.setBlock(end.below(), Blocks.GRASS_BLOCK);
+            test.setBlock(start, Blocks.AIR);
+            test.setBlock(end, Blocks.AIR);
+            player.getInventory().setItem(2, new ItemStack(Items.PINK_PETALS, 5));
+            wand.p1_state = fourPetals;
+            fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(start)), new int[]{1});
+            var states = List.of(test.getLevel().getBlockState(test.absolutePos(start)),
+                    test.getLevel().getBlockState(test.absolutePos(end)));
+            test.assertTrue(states.contains(fourPetals) && states.stream().anyMatch(BlockState::isAir),
+                    "Expected 1 four-petal block placed, got " + states);
+            test.assertTrue(player.getInventory().getItem(2).getCount() == 1,
+                    "Expected 1 pink petal left, got " + player.getInventory().getItem(2).getCount());
+        }
+
+        // 5. Glow lichen (3 faces per block): 5 items across 2 air spots -> places 1, leaves 2
+        {
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            WandProps.setStateMode(player.getMainHandItem(), WandProps.StateMode.CLONE);
+            BlockState threeFaceLichen = Blocks.GLOW_LICHEN.defaultBlockState()
+                    .setValue(MultifaceBlock.getFaceProperty(Direction.DOWN), true)
+                    .setValue(MultifaceBlock.getFaceProperty(Direction.NORTH), true)
+                    .setValue(MultifaceBlock.getFaceProperty(Direction.SOUTH), true);
+            var start = new BlockPos(4, 2, 4);
+            var end = start.east();
+            for (BlockPos p : List.of(start, end)) {
+                test.setBlock(p.below(), Blocks.STONE);
+                test.setBlock(p.north(), Blocks.STONE);
+                test.setBlock(p.south(), Blocks.STONE);
+                test.setBlock(p, Blocks.AIR);
+            }
+            player.getInventory().setItem(2, new ItemStack(Items.GLOW_LICHEN, 5));
+            wand.p1_state = threeFaceLichen;
+            fillWithSide(test, player, wand, WandProps.Action.PLACE, start, end, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(start)), new int[]{1});
+            var states = List.of(test.getLevel().getBlockState(test.absolutePos(start)),
+                    test.getLevel().getBlockState(test.absolutePos(end)));
+            test.assertTrue(states.contains(threeFaceLichen) && states.stream().anyMatch(BlockState::isAir),
+                    "Expected 1 three-face glow lichen block placed, got " + states);
+            test.assertTrue(player.getInventory().getItem(2).getCount() == 2,
+                    "Expected 2 glow lichen left, got " + player.getInventory().getItem(2).getCount());
+        }
 
         test.succeed();
     }
