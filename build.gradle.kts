@@ -12,6 +12,10 @@ fun prop(name: String, consumer: (prop: String) -> Unit) {
 val minecraft = property("deps.minecraft") as String
 val modVersionStr = property("mod_version").toString()
 val releaseChannel = project.findProperty("release_channel") as? String ?: "release"
+val withCreate = providers.gradleProperty("with_create")
+    .map { it.isEmpty() || it.equals("true", ignoreCase = true) }
+    .orElse(false)
+    .get()
 
 // Fabric supplies separate resource and data pack metadata. In 1.21.11 their
 // legacy format thresholds differ and a single pack.mcmeta cannot describe both.
@@ -47,6 +51,15 @@ repositories {
             includeModule("maven.modrinth", "factions")
             includeModule("maven.modrinth", "odyssey-claims")
         }
+    }
+    if (withCreate) {
+        maven("https://maven.createmod.net/")
+        maven("https://mvn.devos.one/releases/")
+        maven("https://mvn.devos.one/snapshots/")
+        maven("https://maven.ithundxr.dev/snapshots/")
+        maven("https://maven.tterrag.com/")
+        maven("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/")
+        maven("https://jitpack.io/")
     }
     maven("https://maven.teamresourceful.com/repository/maven-public/") {
         content { includeGroup("earth.terrarium.cadmus") }
@@ -125,6 +138,27 @@ dependencies {
     }
     if(ftbLibrary!=""){
         modstitchModCompileOnly("$ftbLibrary")
+    }
+    if (withCreate) {
+        prop("create_dev") { dependency ->
+            modstitchModRuntimeOnly(dependency) {
+                if (modstitch.isLoom) {
+                    exclude(group = "net.fabricmc.fabric-api")
+                    exclude(group = "dev.engine-room.flywheel", module = "flywheel-fabric-api-$minecraft")
+                    exclude(group = "io.github.llamalad7", module = "mixinextras-fabric")
+                }
+            }
+        }
+        prop("create_dev_slim") { dependency ->
+            modstitchModRuntimeOnly(dependency) {
+                isTransitive = false
+            }
+        }
+        prop("create_dev_deps") { deps ->
+            deps.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { dependency ->
+                modstitchModRuntimeOnly(dependency)
+            }
+        }
     }
 }
 
