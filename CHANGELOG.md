@@ -1,5 +1,33 @@
 # Changelog
 
+## 3.3
+
+### New features
+- **Minecraft 26.3 support** — added Fabric and NeoForge support for Minecraft 26.3
+- **Blueprint item** — craftable Blueprint item (4 Paper + Blue Dye + White Dye) to save, rename, store (including in shulker boxes), and reuse copied structures
+- **Blueprint selector & carousel UI** — tap B to cycle blueprints, hold B to open the carousel selector, or press Shift+B (or use the wand settings menu) to manage blueprints and save your copy buffer
+- **Blueprint block replacement** — inspect block counts and map replacement blocks directly inside the Blueprint menu before pasting
+- **Incremental pinned pasting** — Paste mode skips already-placed blocks and resumes across multiple clicks when a structure exceeds the wand's block limit (works for both placing and destroying)
+- **Expanded claim mod support** — added claim protection for Cadmus, YAWP, and Fabric Factions (including on MC 26.1.2), and enforced claim permissions for Blast mode explosions, Undo/Redo, multipart blocks (doors, beds, tall plants, pistons), and separate place/break/replace actions
+- **Improved Creative Undo/Redo** — action history now preserves container/block-entity contents without spilling items, handles both halves of doors, skips modified/protected/unloaded blocks, warns when in another dimension, and reports applied/skipped counts
+- **Auto-sizing Wand Settings menu** — wand settings screen width now automatically adjusts to fit longer and localized labels
+
+### Bug fixes
+- Fixed dedicated server startup crashes on Forge and NeoForge caused by registering client-only event handlers on the server
+- Fixed wand preview rendering view matrix on Minecraft 1.20.1
+- Fixed `TARGET` placement state resolution so placing or replacing slabs and snow layers no longer cascades into unintended double slabs or extra layers
+- Fixed survival material costs for multi-item blocks (double slabs, snow layers, candles, sea pickles, turtle eggs, pink petals/segmentable blocks, and multiface blocks)
+- Fixed survival inventory accounting, storage matching, and XP charging — shulker boxes and magic bags now match item components and custom names, offhand shulker capacity is checked before mining when "stop on full inventory" is enabled, detailed material shortage messages are shown, and `blocks_per_xp` deduction/client sync is accurate across level boundaries
+- Fixed server-side wand settings sync (`WandPacket`) to verify a wand is held, preserve unrelated item data, and enforce wand limits and server config restrictions
+- Fixed Blast mode TNT consumption in survival to scale with blast radius
+- Fixed Use mode dirt-to-mud conversion with water potions in survival (now checks for 2 water buckets in inventory and properly supports mud conversion)
+- Fixed rotated Grid mode losing independent row/column spacing
+- Fixed Vein mode block limit counting to include the starting block and stop accurately at the configured limit
+- Fixed empty Paste mode behavior after using other modes
+- Fixed blueprint saving for blank blueprints from the selector screen, shulker-stored blueprints overwriting wrong slots, wide-coordinate storage, 26.2 packed-format compatibility, and survival incremental paste/destroy progress (including resuming past water left by waterlogged blocks)
+- Fixed `wooden_wand` crafting recipe tag (`#minecraft:logs`) on Minecraft 1.21.11
+- Fixed `pack.mcmeta` compatibility by adding `min_format` and `max_format` fields
+
 ## 3.2
 - Support for MC 26.2
 
