@@ -79,10 +79,9 @@ jobs:
         run: python .github/scripts/targets.py collect
 
       - name: Publish to CurseForge and Modrinth
-        if: ${{ !inputs.dry_run }}
         run: |
           export WANDS_CHANGELOG="$(cat "$RUNNER_TEMP/changelog.md")"
-          ./gradlew publishMods
+          ./gradlew publishMods -Ppublish_dry_run=${{ inputs.dry_run }}
         env:
           CF_TOKEN: ${{ secrets.CF_TOKEN }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

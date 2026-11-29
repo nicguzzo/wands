@@ -379,8 +379,22 @@ java {
     targetCompatibility = JavaVersion.toVersion(gameJava)
 }
 
-publishMods {
+val publishLoader = when {
+    modstitch.isLoom -> "fabric"
+    modstitch.isModDevGradleRegular -> "neoforge"
+    else -> "forge"
+}
+val publishVersion = "${modVersionStr}_${releaseChannel}_${publishLoader}_${minecraft}"
+val publishDryRun = providers.gradleProperty("publish_dry_run")
+    .map { it.equals("true", ignoreCase = true) }
+    .orElse(providers.environmentVariable("PUBLISH_DRY_RUN").map { it.equals("true", ignoreCase = true) })
+    .orElse(false)
 
+publishMods {
+    // Must be set before registering curseforge/modrinth so PublishModTask finalizes the right value
+    dryRun.set(publishDryRun)
+    version.set(publishVersion)
+    displayName.set("Building Wands $modVersionStr - $releaseChannel - $publishLoader - $minecraft")
     changelog.set(providers.environmentVariable("WANDS_CHANGELOG").orElse("Building Wands $modVersionStr"))
     type.set(when (releaseChannel) {
         "release" -> STABLE
@@ -392,22 +406,40 @@ publishMods {
     curseforge {
         projectId.set("363392")
         accessToken.set(providers.environmentVariable("CF_TOKEN"))
-        minecraftVersions.add(property("deps.minecraft") as String)
+        minecraftVersions.add(minecraft)
+        requires("cloth-config")
+        if (modstitch.isLoom) {
+            requires("fabric-api")
+            optional("modmenu")
+        }
     }
     modrinth {
         projectId.set("XkisZUfp")
         accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
-        minecraftVersions.add(property("deps.minecraft") as String)
+        minecraftVersions.add(minecraft)
+        requires("cloth-config")
+        if (modstitch.isLoom) {
+            requires("fabric-api")
+            optional("modmenu")
+        }
+    }
+}
+
+tasks.withType<me.modmuss50.mpp.PublishModTask>().configureEach {
+    doFirst {
+        if (dryRun.get()) {
+            val (projectId, mcVersions) = when (val p = platform) {
+                is me.modmuss50.mpp.platforms.modrinth.ModrinthOptions -> p.projectId.get() to p.minecraftVersions.get()
+                is me.modmuss50.mpp.platforms.curseforge.CurseforgeOptions -> p.projectId.get() to p.minecraftVersions.get()
+                else -> "" to emptyList()
+            }
+            logger.lifecycle("Dry run metadata -> projectId=$projectId, type=${platform.type.get()}, loaders=${platform.modLoaders.get()}, minecraftVersions=$mcVersions")
+        }
     }
 }
 
 base {
-    val loader = when {
-        modstitch.isLoom -> "fabric"
-        modstitch.isModDevGradleRegular -> "neoforge"
-        else -> "forge"
-    }
-    archivesName.set("BuildingWands_${modVersionStr}_${releaseChannel}_${loader}_${minecraft}")
+    archivesName.set("BuildingWands_${publishVersion}")
 }
 
 tasks.withType<org.gradle.jvm.tasks.Jar> {
