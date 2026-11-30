@@ -1,0 +1,94 @@
+{
+  "chapters": [
+    {
+      "id": "getting_started",
+      "title_key": "handbook.wands.chapter.getting_started",
+      "title": "Getting Started",
+      "icon": "wands:textures/item/diamond_wand.png",
+      "tab_color": 0,
+      "files": [
+        "getting_started.md"
+      ]
+    },
+    {
+      "id": "modes",
+      "title_key": "handbook.wands.chapter.modes",
+      "title": "Modes",
+      "icon": "wands:textures/gui/shapes.png",
+      "tab_color": 1,
+      "files": [
+        "modes_index.md",
+        "modes/direction.md",
+        "modes/row_col.md",
+        "modes/fill.md",
+        "modes/area.md",
+        "modes/box.md",
+        "modes/grid.md",
+        "modes/line.md",
+        "modes/circle.md",
+        "modes/sphere.md",
+        "modes/rock.md",
+        "modes/copy.md",
+        "modes/paste.md",
+        "modes/vein.md",
+        "modes/blast.md"
+      ],
+      "mode_anchors": {
+        "DIRECTION": "direction",
+        "ROW_COL": "row_col",
+        "FILL": "fill",
+        "AREA": "area",
+        "BOX": "box",
+        "GRID": "grid",
+        "LINE": "line",
+        "CIRCLE": "circle",
+        "SPHERE": "sphere",
+        "ROCK": "rock",
+        "COPY": "copy",
+        "PASTE": "paste",
+        "VEIN": "vein",
+        "BLAST": "blast"
+      }
+    },
+    {
+      "id": "actions",
+      "title_key": "handbook.wands.chapter.actions",
+      "title": "Actions & States",
+      "icon": "wands:textures/gui/tools.png",
+      "tab_color": 2,
+      "files": [
+        "actions_states.md"
+      ]
+    },
+    {
+      "id": "items",
+      "title_key": "handbook.wands.chapter.items",
+      "title": "Items & Storage",
+      "icon": "wands:textures/item/palette.png",
+      "tab_color": 3,
+      "files": [
+        "items.md"
+      ]
+    },
+    {
+      "id": "controls",
+      "title_key": "handbook.wands.chapter.controls",
+      "title": "Controls",
+      "icon": "wands:textures/gui/right-click.png",
+      "tab_color": 4,
+      "files": [
+        "controls.md"
+      ]
+    },
+    {
+      "id": "config",
+      "title_key": "handbook.wands.chapter.config",
+      "title": "Config & Tips",
+      "icon": "wands:textures/gui/config.png",
+      "tab_color": 5,
+      "files": [
+        "config_tips.md"
+      ]
+    }
+  ]
+}

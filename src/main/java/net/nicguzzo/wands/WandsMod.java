@@ -85,7 +85,19 @@ public class WandsMod {
     //?}
 
     public enum WandKeys {
-        MENU, MODE, ACTION, ORIENTATION, UNDO, INVERT, FILL, ROTATE, CONF, M_INC, M_DEC, N_INC, N_DEC, TOGGLE_STAIRSLAB, DIAGONAL_SPREAD, INC_SEL_BLK, PALETTE_MODE, PALETTE_MENU, CLEAR, PIN, CYCLE_PALETTE, BLUEPRINT
+        MENU, MODE, ACTION, ORIENTATION, UNDO, INVERT, FILL, ROTATE, CONF, M_INC, M_DEC, N_INC, N_DEC, TOGGLE_STAIRSLAB, DIAGONAL_SPREAD, INC_SEL_BLK, PALETTE_MODE, PALETTE_MENU, CLEAR, PIN, CYCLE_PALETTE, BLUEPRINT, HANDBOOK
+    }
+
+    /** Client-populated supplier for the wand menu keybind label (safe on dedicated servers). */
+    public static java.util.function.Supplier<String> menuKeyNameSupplier = () -> "Y";
+
+    public static String getMenuKeyName() {
+        try {
+            String name = menuKeyNameSupplier.get();
+            return (name != null && !name.isEmpty()) ? name : "Y";
+        } catch (Exception ignored) {
+            return "Y";
+        }
     }
 
     public static boolean is_forge = false;
