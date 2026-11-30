@@ -80,6 +80,7 @@ public class ClientRender {
     //public static Vec3 c=new Vec3(0,0,0);
     public static BlockPos last_pos = null;
     public static Direction last_side = null;
+    private static Level last_level = null;
     static Mode last_mode;
     static Rotation last_rot = Rotation.NONE;
     //static int last_y=0;
@@ -148,6 +149,20 @@ public class ClientRender {
     static int mirroraxis=0;
 
 
+    public static void resetOnLevelChange(Level currentLevel) {
+        if (last_level != currentLevel) {
+            last_level = currentLevel;
+            if (wand != null) {
+                wand.clear(true);
+                wand.pin.clear();
+                wand.block_buffer.reset();
+                wand.level = currentLevel;
+            }
+            last_pos = null;
+            last_side = null;
+        }
+    }
+
     public static void render(PoseStack matrixStack
     //?if >=26.2 {
             /*,net.minecraft.client.renderer.SubmitNodeStorage _submitNodeStorage
@@ -166,6 +181,7 @@ public class ClientRender {
         RenderUtils.wand=wand;
         RenderUtils.random=random;
         client = Minecraft.getInstance();
+        resetOnLevelChange(client.level);
         if(client.level==null)
             return;
         LocalPlayer player = client.player;

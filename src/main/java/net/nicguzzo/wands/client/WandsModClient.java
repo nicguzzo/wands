@@ -159,7 +159,11 @@ public class WandsModClient {
     }
 
     public static void client_tick(Minecraft client) {
-        if (client.player == null) return;
+        if (client.player == null || client.level == null) {
+            ClientRender.resetOnLevelChange(null);
+            return;
+        }
+        ClientRender.resetOnLevelChange(client.level);
 
         // Handbook keybind works anytime (even without holding a wand)
         if (handbook_km != null) {

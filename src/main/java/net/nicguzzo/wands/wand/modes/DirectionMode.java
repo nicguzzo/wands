@@ -55,6 +55,9 @@ public class DirectionMode  extends WandMode {
                     }else{
                         dest=dest.relative(d1,1);
                     }
+                    if (!WandUtils.isChunkLoaded(wand.level, dest)) {
+                        break;
+                    }
                     BlockState bs = wand.level.getBlockState(dest);
                     if (!wand.can_place(bs,dest)) {
                         break;
@@ -256,6 +259,9 @@ public class DirectionMode  extends WandMode {
         for (int i = 0; i < wand.limit; i++) {
             BlockPos p1 = bpos.relative(dir1);
             bpos = p1.relative(dir2);
+            if (!WandUtils.isChunkLoaded(wand.level, bpos)) {
+                return null;
+            }
             BlockState bs = wand.level.getBlockState(bpos);
             if (bs != null) {
                 if(wand.destroy || wand.use || wand.replace){
@@ -277,6 +283,9 @@ public class DirectionMode  extends WandMode {
     BlockPos find_next_pos(BlockState state, Direction dir, BlockPos bpos,Wand wand) {
         for (int i = 0; i < wand.limit; i++) {
             BlockPos pos2 = bpos.relative(dir, i + 1);
+            if (!WandUtils.isChunkLoaded(wand.level, pos2)) {
+                return null;
+            }
             BlockState bs = wand.level.getBlockState(pos2);
 
             if (bs != null) {

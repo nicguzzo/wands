@@ -1,8 +1,10 @@
 package net.nicguzzo.wands.utils;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.nicguzzo.wands.items.MagicBagItem;
@@ -87,6 +89,49 @@ public class WandUtils{
         if(den==0) return b1;
 		return b1 + ((s - a1)*(b2 - b1))/den;
 	}
+    public static boolean isChunkLoaded(Level level, int blockX, int blockZ) {
+        return level != null && level.getChunkSource().getChunkNow(blockX >> 4, blockZ >> 4) != null;
+    }
+
+    public static boolean isChunkLoaded(Level level, BlockPos pos) {
+        return pos != null && isChunkLoaded(level, pos.getX(), pos.getZ());
+    }
+
+    public static boolean areChunksLoaded(Level level, int minX, int minZ, int maxX, int maxZ) {
+        if (level == null) {
+            return false;
+        }
+        int minCx = Math.min(minX, maxX) >> 4;
+        int maxCx = Math.max(minX, maxX) >> 4;
+        int minCz = Math.min(minZ, maxZ) >> 4;
+        int maxCz = Math.max(minZ, maxZ) >> 4;
+        for (int cz = minCz; cz <= maxCz; cz++) {
+            for (int cx = minCx; cx <= maxCx; cx++) {
+                if (level.getChunkSource().getChunkNow(cx, cz) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Overflow-safe check that (lx + 1) * (ly + 1) * (lz + 1) <= maxVolume. */
+    public static boolean withinVolumeLimit(long lx, long ly, long lz, int maxVolume) {
+        if (maxVolume <= 0 || lx < 0 || ly < 0 || lz < 0) {
+            return false;
+        }
+        if (lx >= maxVolume || ly >= maxVolume || lz >= maxVolume) {
+            return false;
+        }
+        long dx = lx + 1;
+        long dy = ly + 1;
+        if (dy > maxVolume / dx) {
+            return false;
+        }
+        long dz = lz + 1;
+        return dz <= maxVolume / (dx * dy);
+    }
+
     public static boolean hasWaterPotion(ItemStack offhand) {
         //?if  >= 1.20.5 {
             if (offhand.has(DataComponents.POTION_CONTENTS)) {

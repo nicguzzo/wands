@@ -6,6 +6,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.nicguzzo.wands.items.WandItem;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandMode;
 import net.nicguzzo.wands.wand.WandProps;
@@ -20,6 +21,10 @@ public class RowColMode extends WandMode {
         // wand.pos is always the clicked block — offset to placement position here
         Direction wand_side=wand.getSide();
         BlockPos pos_m = wand.pos.relative(wand_side, 1);
+        if (!WandUtils.isChunkLoaded(level, pos_m)) {
+            wand.valid = false;
+            return;
+        }
         BlockState state = level.getBlockState(pos_m);
 
         int limit2= WandProps.getVal(wand.wand_stack, WandProps.Value.ROWCOLLIM);
@@ -95,26 +100,36 @@ public class RowColMode extends WandMode {
             boolean dont_check_state = false;
             boolean eq;
             int n=WandProps.getVal(wand.wand_stack, WandProps.Value.ROWCOLLIM);
-            if( wand.target_air && wand.mode.can_target_air() && level.getBlockState(wand.pos).isAir()) {
+            if( wand.target_air && wand.mode.can_target_air() && WandUtils.isChunkLoaded(level, wand.pos) && level.getBlockState(wand.pos).isAir()) {
                 pos1=wand.pos;
                 pos3=wand.pos;
                 while (k < limit2 && i > 0) {
                     if (!stop1 && i > 0) {
-                        BlockState bs0 = level.getBlockState(pos1.relative(dir));
-                        if ((bs0.isAir() || wand.replace_fluid(bs0))) {
-                            pos1 = pos1.relative(dir);
-                            i--;
-                        } else {
+                        BlockPos next1 = pos1.relative(dir);
+                        if (!WandUtils.isChunkLoaded(level, next1)) {
                             stop1 = true;
+                        } else {
+                            BlockState bs0 = level.getBlockState(next1);
+                            if ((bs0.isAir() || wand.replace_fluid(bs0))) {
+                                pos1 = next1;
+                                i--;
+                            } else {
+                                stop1 = true;
+                            }
                         }
                     }
                     if (!stop2 && i > 0) {
-                        BlockState bs2 = level.getBlockState(pos3.relative(op));
-                        if (bs2.isAir() || wand.replace_fluid(bs2)) {
-                            pos3 = pos3.relative(op);
-                            i--;
-                        } else {
+                        BlockPos next3 = pos3.relative(op);
+                        if (!WandUtils.isChunkLoaded(level, next3)) {
                             stop2 = true;
+                        } else {
+                            BlockState bs2 = level.getBlockState(next3);
+                            if (bs2.isAir() || wand.replace_fluid(bs2)) {
+                                pos3 = next3;
+                                i--;
+                            } else {
+                                stop2 = true;
+                            }
                         }
                     }
                     k++;
@@ -125,37 +140,49 @@ public class RowColMode extends WandMode {
             }else if(n==0) {
                 while (k < limit2 && i > 0) {
                     if (!stop1 && i > 0) {
-                        BlockState bs0 = level.getBlockState(pos0.relative(dir));
-                        BlockState bs1 = level.getBlockState(pos1.relative(dir));
-                        if (dont_check_state) {
-                            eq = bs0.getBlock().equals(wand.block_state.getBlock());
-                        } else {
-                            eq = bs0.equals(wand.block_state);
-                        }
-                        eq = eq || wand.palette.state_in_slot(bs0);
-                        if (eq && (bs1.isAir() || wand.replace_fluid(bs1))) {
-                            pos0 = pos0.relative(dir);
-                            pos1 = pos1.relative(dir);
-                            i--;
-                        } else {
+                        BlockPos next0 = pos0.relative(dir);
+                        BlockPos next1 = pos1.relative(dir);
+                        if (!WandUtils.isChunkLoaded(level, next0) || !WandUtils.isChunkLoaded(level, next1)) {
                             stop1 = true;
+                        } else {
+                            BlockState bs0 = level.getBlockState(next0);
+                            BlockState bs1 = level.getBlockState(next1);
+                            if (dont_check_state) {
+                                eq = bs0.getBlock().equals(wand.block_state.getBlock());
+                            } else {
+                                eq = bs0.equals(wand.block_state);
+                            }
+                            eq = eq || wand.palette.state_in_slot(bs0);
+                            if (eq && (bs1.isAir() || wand.replace_fluid(bs1))) {
+                                pos0 = next0;
+                                pos1 = next1;
+                                i--;
+                            } else {
+                                stop1 = true;
+                            }
                         }
                     }
                     if (!stop2 && i > 0) {
-                        BlockState bs2 = level.getBlockState(pos2.relative(op));
-                        BlockState bs3 = level.getBlockState(pos3.relative(op));
-                        if (dont_check_state) {
-                            eq = bs2.getBlock().equals(wand.block_state.getBlock());
-                        } else {
-                            eq = bs2.equals(wand.block_state);
-                        }
-                        eq = eq || wand.palette.state_in_slot(bs2);
-                        if (eq && (bs3.isAir() || wand.replace_fluid(bs3))) {
-                            pos2 = pos2.relative(op);
-                            pos3 = pos3.relative(op);
-                            i--;
-                        } else {
+                        BlockPos next2 = pos2.relative(op);
+                        BlockPos next3 = pos3.relative(op);
+                        if (!WandUtils.isChunkLoaded(level, next2) || !WandUtils.isChunkLoaded(level, next3)) {
                             stop2 = true;
+                        } else {
+                            BlockState bs2 = level.getBlockState(next2);
+                            BlockState bs3 = level.getBlockState(next3);
+                            if (dont_check_state) {
+                                eq = bs2.getBlock().equals(wand.block_state.getBlock());
+                            } else {
+                                eq = bs2.equals(wand.block_state);
+                            }
+                            eq = eq || wand.palette.state_in_slot(bs2);
+                            if (eq && (bs3.isAir() || wand.replace_fluid(bs3))) {
+                                pos2 = next2;
+                                pos3 = next3;
+                                i--;
+                            } else {
+                                stop2 = true;
+                            }
                         }
                     }
                     k++;
@@ -171,8 +198,12 @@ public class RowColMode extends WandMode {
                     pos2=pos0;
                     for(int m=0;m<n-1;m++) {
                         pos2 = pos2.relative(dir);
-                        BlockState bs = level.getBlockState(pos2.relative(wand_side));
-                        if(wand.can_place(bs,pos2.relative(wand_side))){
+                        BlockPos checkPos = pos2.relative(wand_side);
+                        if (!WandUtils.isChunkLoaded(level, checkPos)) {
+                            break;
+                        }
+                        BlockState bs = level.getBlockState(checkPos);
+                        if(wand.can_place(bs,checkPos)){
                             pos3=pos2;
                         }else{
                             break;

@@ -3,6 +3,7 @@ package net.nicguzzo.wands.wand.modes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.nicguzzo.wands.config.WandsConfig;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandMode;
 import net.nicguzzo.wands.wand.WandProps;
@@ -27,6 +28,7 @@ public class VeinMode extends WandMode {
         for (int i = 0; i < wand.block_buffer.get_length() && wand.block_buffer.get_length() < limit; i++) {
             next_vein_layer(vein_dirs, wand.block_buffer.get(i));
             for (BlockPos p : vein_dirs) {
+                if (!WandUtils.isChunkLoaded(wand.level, p)) continue;
                 BlockState st = wand.level.getBlockState(p);
                 if (!st.isAir() && (
                         (wand.match_state && st.equals(wand.block_state)) ||
