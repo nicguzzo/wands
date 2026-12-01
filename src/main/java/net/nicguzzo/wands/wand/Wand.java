@@ -1049,11 +1049,7 @@ public class Wand {
                 target.getZ() + (hit.z - Math.floor(hit.z))
         );
         BlockHitResult hit_res = new BlockHitResult(clickLoc, side, target, true);
-        return new BlockPlaceContext(level, player, InteractionHand.OFF_HAND, st.getBlock().asItem().getDefaultInstance(), hit_res) {
-            {
-                this.replaceClicked = true;
-            }
-        };
+        return new ReplaceClickedContext(level, player, st.getBlock().asItem().getDefaultInstance(), hit_res);
     }
 
     private BlockState resolvePlacementState(BlockPos blockPos, BlockState state) {
@@ -1063,16 +1059,18 @@ public class Wand {
             BlockHitResult hit_res = new BlockHitResult(
                     new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 1.0, blockPos.getZ() + 0.5),
                     side, blockPos, true);
-            BlockPlaceContext pctx = new BlockPlaceContext(level, player, InteractionHand.OFF_HAND,
-                    blk.asItem().getDefaultInstance(), hit_res) {
-                {
-                    this.replaceClicked = true;
-                }
-            };
+            BlockPlaceContext pctx = new ReplaceClickedContext(level, player, blk.asItem().getDefaultInstance(), hit_res);
             state = blk.getStateForPlacement(pctx);
             if (state == null) return null;
         }
         return state_for_placement(state, blockPos);
+    }
+
+    private static final class ReplaceClickedContext extends BlockPlaceContext {
+        private ReplaceClickedContext(Level level, Player player, ItemStack stack, BlockHitResult hitResult) {
+            super(level, player, InteractionHand.OFF_HAND, stack, hitResult);
+            this.replaceClicked = true;
+        }
     }
 
     BlockState state_for_placement(BlockState st, BlockPos bp) {
