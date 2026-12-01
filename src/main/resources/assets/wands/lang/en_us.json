@@ -1,5 +1,8 @@
 {
+  "wands.message.rs_unavailable": "Linked Refined Storage network is offline or out of wireless range.",
   "wands.message.material_shortage": "Not enough %s: %s available, %s needed",
+  "wands.message.ae2_unavailable": "Linked ME network unavailable. Check power and wireless range.",
+  "wands.tooltip.ae2_linked": "Linked to an ME network",
   "wands.history.blocks": " · %s blocks",
   "wands.history.skipped": " · %s skipped (changed, protected, or unloaded)",
   "wands.history.other_world": " · Return to the dimension where you used the wand",

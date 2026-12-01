@@ -1470,12 +1470,12 @@ public class Wand {
             placed = destroyBlock(block_pos, dropLoot);
         } else if (!use) {
             if (!state.canSurvive(level, block_pos)) return false;
-            if (networkCost > 0 && !inventory.reserveNetworkMaterial(this, material, pa, networkCost)) return false;
+            if (networkCost > 0 && !inventory.reserveNetworkMaterial(material, pa, networkCost)) return false;
             try {
                 placed = breaksExisting ? changeMinedBlock(block_pos, state, dropLoot)
                         : level.setBlockAndUpdate(block_pos, state);
             } finally {
-                if (!placed && networkCost > 0) inventory.returnNetworkMaterial(this, material, pa, networkCost);
+                if (!placed && networkCost > 0) inventory.returnNetworkMaterial(material, pa, networkCost);
             }
             if (placed) {
                 if (pa != null) pa.placed += cost - networkCost;

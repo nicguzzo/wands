@@ -62,7 +62,7 @@ final class Ae2Wireless implements IGridLinkableHandler {
         ^///?}
     }
 
-    private static GlobalPos linkedPosition(ItemStack wand) {
+    static GlobalPos linkedPosition(ItemStack wand) {
         //?if >=1.21 {
         return wand.get(AEComponents.WIRELESS_LINK_TARGET);
         //?}else{
@@ -80,10 +80,7 @@ final class Ae2Wireless implements IGridLinkableHandler {
         return player.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()) < range * range;
     }
 
-    private static IGrid reachableGrid(ServerPlayer player, ItemStack wand) {
-        var target = linkedPosition(wand);
-        if (target == null) return null;
-
+    private static IGrid reachableGrid(ServerPlayer player, GlobalPos target) {
         var server = ((ServerLevel) player.level()).getServer();
         var level = server.getLevel(target.dimension());
         // Like a wireless terminal, resolving the linked access point must never load its chunk.
@@ -111,18 +108,27 @@ final class Ae2Wireless implements IGridLinkableHandler {
         return null;
     }
 
-    static int transfer(ServerPlayer player, ItemStack wand, ItemStack material, int limit, Ae2Storage.Operation operation) {
-        var grid = reachableGrid(player, wand);
-        if (grid == null) return 0;
-        var key = AEItemKey.of(material);
+    static MaterialSource open(ServerPlayer player, ItemStack wand) {
+        var target = linkedPosition(wand);
+        if (target == null) return MaterialSource.UNAVAILABLE;
+        var grid = reachableGrid(player, target);
+        if (grid == null) {
+            Compat.displayClientMessage(player, Compat.translatable("wands.message.ae2_unavailable"), true);
+            return MaterialSource.UNAVAILABLE;
+        }
         var source = IActionSource.ofPlayer(player);
         var energy = grid.getEnergyService();
         var inventory = grid.getStorageService().getInventory();
-        if (operation == Ae2Storage.Operation.INSERT) {
-            return (int) StorageHelper.poweredInsert(energy, inventory, key, limit, source, Actionable.MODULATE);
-        }
-        var mode = operation == Ae2Storage.Operation.COUNT ? Actionable.SIMULATE : Actionable.MODULATE;
-        return (int) StorageHelper.poweredExtraction(energy, inventory, key, limit, source, mode);
+        return (material, limit, operation) -> {
+            if (limit <= 0 || material.isEmpty() || !energy.isNetworkPowered()) return 0;
+            var key = AEItemKey.of(material);
+            return (int) switch (operation) {
+                case SIMULATE_EXTRACT -> StorageHelper.poweredExtraction(energy, inventory, key, limit, source, Actionable.SIMULATE);
+                case EXTRACT -> StorageHelper.poweredExtraction(energy, inventory, key, limit, source, Actionable.MODULATE);
+                case SIMULATE_INSERT -> StorageHelper.poweredInsert(energy, inventory, key, limit, source, Actionable.SIMULATE);
+                case INSERT -> StorageHelper.poweredInsert(energy, inventory, key, limit, source, Actionable.MODULATE);
+            };
+        };
     }
 }
 *///?}

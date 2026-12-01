@@ -1,12 +1,13 @@
 package net.nicguzzo.wands.compat;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-public final class Ae2Storage {
-    enum Operation { COUNT, EXTRACT, INSERT }
+import java.util.function.Consumer;
 
+public final class Ae2Storage {
     private static boolean enabled;
 
     private Ae2Storage() {}
@@ -20,24 +21,20 @@ public final class Ae2Storage {
         *///?}
     }
 
-    public static int available(Player player, ItemStack wand, ItemStack material, int limit) {
-        return transfer(player, wand, material, limit, Operation.COUNT);
-    }
-
-    public static int extract(Player player, ItemStack wand, ItemStack material, int limit) {
-        return transfer(player, wand, material, limit, Operation.EXTRACT);
-    }
-
-    public static int insert(Player player, ItemStack wand, ItemStack material, int limit) {
-        return transfer(player, wand, material, limit, Operation.INSERT);
-    }
-
-    private static int transfer(Player player, ItemStack wand, ItemStack material, int limit, Operation operation) {
+    public static void addTooltip(ItemStack wand, Consumer<Component> tooltip) {
         //?if has_ae2 {
-        /*if (enabled && player instanceof ServerPlayer serverPlayer && limit > 0 && !material.isEmpty()) {
-            return Ae2Wireless.transfer(serverPlayer, wand, material, limit, operation);
+        /*if (enabled && Ae2Wireless.linkedPosition(wand) != null) {
+            tooltip.accept(Compat.translatable("wands.tooltip.ae2_linked").withStyle(ChatFormatting.GRAY));
         }
         *///?}
-        return 0;
+    }
+
+    static MaterialSource open(ServerPlayer player, ItemStack wand) {
+        //?if has_ae2 {
+        /*if (enabled) {
+            return Ae2Wireless.open(player, wand);
+        }
+        *///?}
+        return MaterialSource.UNAVAILABLE;
     }
 }

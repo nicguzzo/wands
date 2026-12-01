@@ -6,8 +6,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.material.Fluids;
-import net.nicguzzo.wands.compat.Ae2Storage;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.compat.LinkedMaterialStorage;
+import net.nicguzzo.wands.compat.MaterialSource;
 import net.nicguzzo.wands.items.BlueprintItem;
 import net.nicguzzo.wands.items.MagicBagItem;
 import net.nicguzzo.wands.items.PaletteItem;
@@ -22,6 +23,7 @@ public class InventoryManager {
     private int[] inv_aux = new int[36];
     private int inv_aux_last = 0;
     private int blocks_sent_to_inv = 0;
+    private MaterialSource linkedStorage = MaterialSource.UNAVAILABLE;
     public int n_water_buckets_in_inventory = 0;
     public InventoryManager(Inventory playerInv) {
         this.player_inv = playerInv;
@@ -222,16 +224,22 @@ public class InventoryManager {
     }
 
     void countNetworkMaterials(Wand wand) {
-        wand.block_accounting.forEach((item, count) -> {
-            if (count.needed > count.in_player) {
-                int shortfall = (int) (count.needed - count.in_player);
-                count.in_network = Ae2Storage.available(wand.player, wand.wand_stack, item.getDefaultInstance(), shortfall);
+        linkedStorage = MaterialSource.UNAVAILABLE;
+        for (var entry : wand.block_accounting.entrySet()) {
+            var count = entry.getValue();
+            if (count.needed <= count.in_player) continue;
+            if (linkedStorage == MaterialSource.UNAVAILABLE) {
+                linkedStorage = LinkedMaterialStorage.open(wand.player, wand.wand_stack);
+                if (linkedStorage == MaterialSource.UNAVAILABLE) break;
             }
-        });
+            int shortfall = (int) (count.needed - count.in_player);
+            count.in_network = linkedStorage.transfer(entry.getKey().getDefaultInstance(), shortfall,
+                    MaterialSource.Operation.SIMULATE_EXTRACT);
+        }
     }
 
-    boolean reserveNetworkMaterial(Wand wand, Item item, BlockAccounting count, int needed) {
-        int extracted = Ae2Storage.extract(wand.player, wand.wand_stack, item.getDefaultInstance(), needed);
+    boolean reserveNetworkMaterial(Item item, BlockAccounting count, int needed) {
+        int extracted = linkedStorage.transfer(item.getDefaultInstance(), needed, MaterialSource.Operation.EXTRACT);
         if (extracted == needed) {
             count.in_network -= extracted;
             return true;
@@ -239,14 +247,14 @@ public class InventoryManager {
 
         // Actual extraction can be smaller than a simulation shared with earlier placements.
         count.in_network = 0;
-        returnNetworkMaterial(wand, item, count, extracted);
+        returnNetworkMaterial(item, count, extracted);
         return false;
     }
 
-    void returnNetworkMaterial(Wand wand, Item item, BlockAccounting count, int amount) {
+    void returnNetworkMaterial(Item item, BlockAccounting count, int amount) {
         if (amount == 0) return;
         ItemStack material = item.getDefaultInstance();
-        int returned = Ae2Storage.insert(wand.player, wand.wand_stack, material, amount);
+        int returned = linkedStorage.transfer(material, amount, MaterialSource.Operation.INSERT);
         count.in_network += returned;
         if (returned < amount) {
             material.setCount(amount - returned);
