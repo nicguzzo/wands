@@ -10,6 +10,9 @@
 - Fixed client wand preview and cached state not resetting when switching levels or dimensions
 - Fixed translucent block and fluid previews rendering with a doubled view matrix when mods such as Sable/Veil register `RenderType.translucentMovingBlock()` as a fixed buffer
 - Fixed Copy mode preview ticks clearing the client's active blueprint selection while P1/P2 remained set (which caused Paste mode preview to show original copied blocks instead of blueprint replacements), and fixed blueprint/player data syncing on container updates and player respawn
+- Fixed Mekanism Atomic Disassembler and Meka-Tool support for Survival mining and replacement — checks per-block energy cost (including Meka-Tool Silk Touch) and charges once per edited block, falls back to other selected tools when low on charge, and notifies the player when a powered tool needs recharging (#162)
+- Fixed Paste mode with the Replace action filling empty air cells when **Target air** is disabled (#162)
+- Fixed Minecraft 1.20.1 Forge CI compilation for placement contexts and blueprint replacement slots (#162)
 
 ## 3.3
 
