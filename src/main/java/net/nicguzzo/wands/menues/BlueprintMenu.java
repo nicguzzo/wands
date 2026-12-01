@@ -78,13 +78,7 @@ public class BlueprintMenu extends AbstractContainerMenu {
 
         // Replacement ghost slots (slots 0..3) aligned with the 4 visible rows in BlueprintScreen
         for (int r = 0; r < VISIBLE_ROWS; r++) {
-            final int row = r;
-            this.addSlot(new Slot(this.replacementInventory, r, 145, 28 + r * 20) {
-                @Override
-                public boolean isActive() {
-                    return row < BlueprintMenu.this.rowCount;
-                }
-            });
+            this.addSlot(new ReplacementSlot(r));
         }
 
         int o;
@@ -98,6 +92,20 @@ public class BlueprintMenu extends AbstractContainerMenu {
         // Hotbar (slots 31..39, inventory indices 0..8)
         for (o = 0; o < 9; ++o) {
             this.addSlot(new Slot(playerInventory, o, 8 + o * 18, 186));
+        }
+    }
+
+    private final class ReplacementSlot extends Slot {
+        private final int row;
+
+        private ReplacementSlot(int row) {
+            super(BlueprintMenu.this.replacementInventory, row, 145, 28 + row * 20);
+            this.row = row;
+        }
+
+        @Override
+        public boolean isActive() {
+            return row < BlueprintMenu.this.rowCount;
         }
     }
 

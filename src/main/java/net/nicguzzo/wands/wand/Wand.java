@@ -58,6 +58,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.nicguzzo.wands.WandsMod;
+import net.nicguzzo.wands.compat.PoweredMining;
 import net.nicguzzo.wands.compat.RcId;
 import net.nicguzzo.wands.compat.claims.ClaimDispatch;
 import net.nicguzzo.wands.config.WandsConfig;
@@ -1059,11 +1060,7 @@ public class Wand {
                 target.getZ() + (hit.z - Math.floor(hit.z))
         );
         BlockHitResult hit_res = new BlockHitResult(clickLoc, side, target, true);
-        return new BlockPlaceContext(level, player, InteractionHand.OFF_HAND, st.getBlock().asItem().getDefaultInstance(), hit_res) {
-            {
-                this.replaceClicked = true;
-            }
-        };
+        return new ReplaceClickedContext(level, player, st.getBlock().asItem().getDefaultInstance(), hit_res);
     }
 
     private BlockState resolvePlacementState(BlockPos blockPos, BlockState state) {
@@ -1073,16 +1070,18 @@ public class Wand {
             BlockHitResult hit_res = new BlockHitResult(
                     new Vec3(blockPos.getX() + 0.5, blockPos.getY() + 1.0, blockPos.getZ() + 0.5),
                     side, blockPos, true);
-            BlockPlaceContext pctx = new BlockPlaceContext(level, player, InteractionHand.OFF_HAND,
-                    blk.asItem().getDefaultInstance(), hit_res) {
-                {
-                    this.replaceClicked = true;
-                }
-            };
+            BlockPlaceContext pctx = new ReplaceClickedContext(level, player, blk.asItem().getDefaultInstance(), hit_res);
             state = blk.getStateForPlacement(pctx);
             if (state == null) return null;
         }
         return state_for_placement(state, blockPos);
+    }
+
+    private static final class ReplaceClickedContext extends BlockPlaceContext {
+        private ReplaceClickedContext(Level level, Player player, ItemStack stack, BlockHitResult hitResult) {
+            super(level, player, InteractionHand.OFF_HAND, stack, hitResult);
+            this.replaceClicked = true;
+        }
     }
 
     BlockState state_for_placement(BlockState st, BlockPos bp) {
@@ -1276,6 +1275,10 @@ public class Wand {
         *///?}
     }
 
+    public boolean skipsEmptyPasteTarget(BlockState existing) {
+        return replace && !target_air && existing.isAir();
+    }
+
     boolean place_block(BlockPos block_pos, BlockState state, BlockAccounting pa) {
         boolean placed = false;
         if (state == null) {
@@ -1286,6 +1289,7 @@ public class Wand {
             unloadedChunkDenied = true;
             return false;
         }
+        if (mode == Mode.PASTE && skipsEmptyPasteTarget(level.getBlockState(block_pos))) return false;
         Block blk = state.getBlock();
         boolean addingSnow = false;
         if (!destroy && !use && blk instanceof SnowLayerBlock) {
@@ -1335,6 +1339,13 @@ public class Wand {
             restricted_destroy=true;
             return false;
         }
+        if (!destroy && !use && ClaimDispatch.placesOtherHalf(state)) {
+            // Preflight both positions before Survival replacement destroys the old block.
+            if (!ClaimDispatch.canPlaceOtherHalf((ServerLevel) level, block_pos, player, state)) {
+                claimDenied = true;
+                return false;
+            }
+        }
 
         float blocksPerXp = WandsMod.config.blocks_per_xp;
         double xpCost = !creative && blocksPerXp > 0 ? 1.0 / blocksPerXp : 0;
@@ -1342,6 +1353,7 @@ public class Wand {
         no_tool = false;
         boolean _tool_would_break = false;
         boolean _wand_would_break = wand_would_break();
+        Runnable poweredMining = null;
         if (!creative) {
             if (has_water_bucket && inventory.n_water_buckets_in_inventory < 1 ){
                 return false;
@@ -1350,10 +1362,17 @@ public class Wand {
                 damaged_tool = true;
                 return false;
             }
-            if (destroy || replace || needs_replace || (use && !has_water_potion)) {
-                _can_destroy = can_destroy_or_use(st, true);
+            if (breaksExisting) {
+                BlockState target = destroy ? level.getFluidState(block_pos).createLegacyBlock() : state;
+                if (st.isAir() || st == target || (!destroy && !state.canSurvive(level, block_pos))) return false;
+            }
+            if (breaksExisting || (use && !has_water_potion)) {
+                SelectedTool selected = selectTool(st, block_pos, true, breaksExisting);
+                _can_destroy = applySelectedTool(selected);
+                if (stop) return false;
+                poweredMining = selected == null ? null : selected.charge();
                 if (digger_item != null) {
-                    _tool_would_break = tool_would_break(digger_item);
+                    _tool_would_break = poweredMining == null && tool_would_break(digger_item);
                 } else {
                     if (use && !WandUtils.has_use_action(st) && !can_shear(st)) {
                         no_use_action = true;
@@ -1465,13 +1484,6 @@ public class Wand {
         }
 
         if (state == null) return false;
-        if (!destroy && !use && ClaimDispatch.placesOtherHalf(state)) {
-            // Preflight both positions before Survival replacement destroys the old block.
-            if (!ClaimDispatch.canPlaceOtherHalf((ServerLevel) level, block_pos, player, state)) {
-                claimDenied = true;
-                return false;
-            }
-        }
         if (creative) {
             BlockSnapshot before = BlockSnapshot.capture(level, block_pos);
             if (destroy) {
@@ -1508,8 +1520,12 @@ public class Wand {
         }
         if (placed) {
             if (pa != null) pa.placed += cost;
-            if ((destroy || replace || needs_replace) && digger_item != null && !_tool_would_break) {
-                hurt_tool(digger_item, digger_item_slot);
+            if (breaksExisting && digger_item != null && !_tool_would_break) {
+                if (poweredMining != null) {
+                    poweredMining.run();
+                } else {
+                    hurt_tool(digger_item, digger_item_slot);
+                }
             }
             if (!this.unbreakable && !_wand_would_break) hurt_main_hand(wand_stack);
             consumeXp(xpCost);
@@ -1728,31 +1744,53 @@ public class Wand {
         }
     }
 
+    private record SelectedTool(ItemStack stack, int slot, Runnable charge) {}
+
     public boolean can_destroy_or_use(BlockState state, boolean check_speed) {
-        digger_item = null;
-        boolean _needs_replace = (replace_mode == 2) && !state.isAir() && !replace_fluid(state);
-        //WandItem wand_item=(WandItem)this.wand_stack.getItem();
+        return applySelectedTool(selectTool(state, pos, check_speed, false));
+    }
+
+    private boolean applySelectedTool(SelectedTool selected) {
+        digger_item = selected == null ? null : selected.stack();
+        if (selected == null) return false;
+        digger_item_slot = selected.slot();
+        return true;
+    }
+
+    private SelectedTool selectTool(BlockState state, BlockPos blockPos, boolean checkSpeed, boolean stopOnLowEnergy) {
+        ItemStack underchargedTool = ItemStack.EMPTY;
+        boolean needsReplace = replace_mode == 2 && !state.isAir() && !replace_fluid(state);
+        boolean mining = destroy || replace || needsReplace;
         for (int i = 0; i < tools.length; i++) {
-            if (!tools[i].empty && tools[i] != null) {
-                if (!tool_would_break(tools[i].tool)) {
-                    if (((destroy || replace || _needs_replace) && can_dig(state, check_speed, tools[i].tool)) ||
-                            ((use) && (
-                                    (tools[i].tooltype == ToolType.HOE && WandUtils.is_tillable(state)) ||
-                                    (tools[i].tooltype == ToolType.AXE && WandUtils.can_axe_use(state)) ||
-                                    (tools[i].tooltype == ToolType.SHOVEL && WandUtils.is_flattenable(state)) ||
-                                    (tools[i].tooltype == ToolType.SHEAR && can_shear(state))
-                            ))
-                    ) {
-                        if (digger_item == null) {
-                            digger_item = tools[i].tool;
-                            digger_item_slot = i;
-                        }
-                        return true;
+            var slot = tools[i];
+            if (slot == null || slot.empty) continue;
+            if (mining && !use) {
+                var check = PoweredMining.prepare(slot.tool, level, blockPos, state, player);
+                switch (check.status()) {
+                    case READY -> { return new SelectedTool(slot.tool, i, check.charge()); }
+                    case INSUFFICIENT_ENERGY -> {
+                        if (underchargedTool.isEmpty()) underchargedTool = slot.tool;
+                        continue;
                     }
+                    case INELIGIBLE -> { continue; }
+                    case UNRECOGNIZED -> { }
                 }
             }
+            if (tool_would_break(slot.tool)) continue;
+            if ((mining && can_dig(state, checkSpeed, slot.tool)) ||
+                (use && ((slot.tooltype == ToolType.HOE && WandUtils.is_tillable(state)) ||
+                         (slot.tooltype == ToolType.AXE && WandUtils.can_axe_use(state)) ||
+                         (slot.tooltype == ToolType.SHOVEL && WandUtils.is_flattenable(state)) ||
+                         (slot.tooltype == ToolType.SHEAR && can_shear(state))))) {
+                return new SelectedTool(slot.tool, i, null);
+            }
         }
-        return false;
+        if (stopOnLowEnergy && !underchargedTool.isEmpty()) {
+            Compat.displayClientMessage(player, Compat.translatable("wands.message.tool_low_energy", underchargedTool.getHoverName())
+                    .withStyle(ChatFormatting.RED), false);
+            stop = true;
+        }
+        return null;
     }
 
     boolean can_dig(BlockState state, boolean check_speed, ItemStack digger) {
