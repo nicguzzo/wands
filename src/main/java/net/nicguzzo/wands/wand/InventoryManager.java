@@ -24,7 +24,7 @@ public class InventoryManager {
     private int[] inv_aux = new int[36];
     private int inv_aux_last = 0;
     private int blocks_sent_to_inv = 0;
-    private List<MaterialSource> backpacks;
+    private List<SophisticatedBackpacks.Source> backpacks;
     public int n_water_buckets_in_inventory = 0;
     public InventoryManager(Inventory playerInv) {
         this.player_inv = playerInv;
@@ -87,7 +87,7 @@ public class InventoryManager {
         if (placeInExistingContainers(wand, item_to_place) || item_to_place.isEmpty()) return true;
         if (wand.stop) return false;
         for (var backpack : backpacks(wand)) {
-            int inserted = backpack.transfer(item_to_place, item_to_place.getCount(), MaterialSource.Operation.INSERT);
+            int inserted = backpack.deposit(item_to_place, item_to_place.getCount());
             item_to_place.shrink(inserted);
             blocks_sent_to_inv += inserted;
             if (item_to_place.isEmpty()) return true;
@@ -236,7 +236,7 @@ public class InventoryManager {
         }
     }
 
-    private List<MaterialSource> backpacks(Wand wand) {
+    private List<SophisticatedBackpacks.Source> backpacks(Wand wand) {
         if (backpacks == null) backpacks = SophisticatedBackpacks.open(wand.player);
         return backpacks;
     }
@@ -261,7 +261,7 @@ public class InventoryManager {
     }
 
     private int countSource(BlockAccounting count, MaterialSource source, ItemStack material, int limit) {
-        int available = source.transfer(material, limit, MaterialSource.Operation.SIMULATE_EXTRACT);
+        int available = source.extract(material, limit, true);
         if (available > 0) {
             count.sources.add(new BlockAccounting.SourceBalance(source, available));
             count.in_external += available;
@@ -277,7 +277,7 @@ public class InventoryManager {
         for (var balance : count.sources) {
             int request = Math.min(needed, balance.remaining);
             if (request == 0) continue;
-            int extracted = balance.source.transfer(material, request, MaterialSource.Operation.EXTRACT);
+            int extracted = balance.source.extract(material, request, false);
             int remaining = extracted < request ? 0 : balance.remaining - extracted;
             count.in_external -= balance.remaining - remaining;
             balance.remaining = remaining;

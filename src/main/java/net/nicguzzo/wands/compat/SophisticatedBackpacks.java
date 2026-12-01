@@ -1,6 +1,7 @@
 package net.nicguzzo.wands.compat;
 
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -10,7 +11,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
@@ -43,7 +43,12 @@ import java.util.function.Supplier;
 public final class SophisticatedBackpacks {
     private SophisticatedBackpacks() {}
 
-    public static List<MaterialSource> open(Player player) {
+    public interface Source extends MaterialSource {
+        /** Returns the number of loot items accepted by the backpack. */
+        int deposit(ItemStack material, int limit);
+    }
+
+    public static List<Source> open(Player player) {
         //? if has_sophisticated_backpacks {
         /*if (player instanceof ServerPlayer serverPlayer && ModList.get().isLoaded("sophisticatedbackpacks")) {
             return BackpackSources.open(serverPlayer);
@@ -57,10 +62,10 @@ public final class SophisticatedBackpacks {
         private static final ResourceLocation LINKED_STORAGE_ENDPOINT =
                 ResourceLocation.fromNamespaceAndPath("sophisticatedcore", "linked_storage_endpoint");
 
-        static List<MaterialSource> open(ServerPlayer player) {
+        static List<Source> open(ServerPlayer player) {
             var registry = BuiltInRegistries.DATA_COMPONENT_TYPE;
             var linkedType = registry.get(LINKED_STORAGE_ENDPOINT);
-            var sources = new ArrayList<MaterialSource>();
+            var sources = new ArrayList<Source>();
             Set<ItemStack> seenStacks = Collections.newSetFromMap(new IdentityHashMap<>());
             var seenContents = new HashSet<UUID>();
             Consumer<Supplier<ItemStack>> discover = slot -> {
@@ -88,7 +93,7 @@ public final class SophisticatedBackpacks {
             return linkedType != null && stack.has(linkedType);
         }
 
-        private static final class BackpackSource implements MaterialSource {
+        private static final class BackpackSource implements Source {
             private final Supplier<ItemStack> slot;
             private final ItemStack backpack;
             private final DataComponentType<?> linkedType;
@@ -102,20 +107,26 @@ public final class SophisticatedBackpacks {
             }
 
             @Override
-            public int transfer(ItemStack material, int limit, Operation operation) {
-                if (!canTransfer(material, limit)) return 0;
+            public int extract(ItemStack material, int limit, boolean simulate) {
+                if (contents == null || !canTransfer(material, limit)) return 0;
 
                 var request = material.copyWithCount(limit);
-                if (contents == null) return transferIntoNewBackpack(request, operation);
                 var wrapper = BackpackWrapper.fromStack(backpack);
                 var storage = openTopLevelStorage(wrapper);
                 if (storage == null) return 0;
-                return switch (operation) {
-                    case SIMULATE_EXTRACT -> countExtractable(storage, wrapper.getInventoryHandler(), request);
-                    case EXTRACT -> extract(storage, request);
-                    case SIMULATE_INSERT -> limit - storage.insertItem(request, true).getCount();
-                    case INSERT -> limit - storage.insertItem(request, false).getCount();
-                };
+                return simulate ? countExtractable(storage, wrapper.getInventoryHandler(), request)
+                        : extractFromSlots(storage, request);
+            }
+
+            @Override
+            public int deposit(ItemStack material, int limit) {
+                if (!canTransfer(material, limit)) return 0;
+
+                var request = material.copyWithCount(limit);
+                if (contents == null) return depositIntoNewBackpack(request);
+                var storage = openTopLevelStorage(BackpackWrapper.fromStack(backpack));
+                if (storage == null) return 0;
+                return limit - storage.insertItem(request, false).getCount();
             }
 
             @Override
@@ -188,7 +199,7 @@ public final class SophisticatedBackpacks {
                 return request.getCount() - remaining;
             }
 
-            private static int extract(ITrackedContentsItemHandler storage, ItemStack request) {
+            private static int extractFromSlots(ITrackedContentsItemHandler storage, ItemStack request) {
                 int remaining = request.getCount();
                 for (int index = 0; index < storage.getSlots() && remaining > 0; index++) {
                     while (remaining > 0 && ItemStack.isSameItemSameComponents(request, storage.getStackInSlot(index))) {
@@ -200,14 +211,8 @@ public final class SophisticatedBackpacks {
                 return request.getCount() - remaining;
             }
 
-            private int transferIntoNewBackpack(ItemStack request, Operation operation) {
-                if (operation != Operation.INSERT && operation != Operation.SIMULATE_INSERT) return 0;
+            private int depositIntoNewBackpack(ItemStack request) {
                 if (Config.SERVER.disallowedItems.isItemDisallowed(request.getItem())) return 0;
-                if (operation == Operation.SIMULATE_INSERT) {
-                    // A pristine backpack has no upgrades, filters or occupied slots yet.
-                    long capacity = (long) ((BackpackItem) backpack.getItem()).getNumberOfSlots() * request.getMaxStackSize();
-                    return (int) Math.min(capacity, request.getCount());
-                }
                 int requested = request.getCount();
                 var storage = BackpackWrapper.fromStack(backpack).getInventoryForInputOutput();
                 var remainder = storage.insertItem(request, false);

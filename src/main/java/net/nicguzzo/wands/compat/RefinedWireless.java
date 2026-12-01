@@ -47,39 +47,27 @@ final class RefinedWireless {
         var permissions = API.getPermissionRegistry();
         var open = permissions.get(ResourceLocation.fromNamespaceAndPath("refinedstorage", "open"));
         var extract = permissions.get(ResourceLocation.fromNamespaceAndPath("refinedstorage", "extract"));
-        var insert = permissions.get(ResourceLocation.fromNamespaceAndPath("refinedstorage", "insert"));
-        return new MaterialSource() {
-            private boolean reported;
-
-            private int unavailable(String key) {
-                if (!reported) player.displayClientMessage(Component.translatable(key), true);
-                reported = true;
+        var notice = new WirelessNotice(player);
+        return (material, limit, simulate) -> {
+            if (limit <= 0 || material.isEmpty() || player.getMainHandItem() != wand) return 0;
+            // RS snapshots the link and player position. Recheck the live wand because
+            // world callbacks can rebind it, move the player or disconnect the source.
+            var current = API.getNetworkItemHelper().createContext(wand, player, slot);
+            if (startingNetwork == null || !current.isActive()
+                    || current.resolveNetwork().orElse(null) != startingNetwork) {
+                notice.report("wands.message.rs_unavailable");
                 return 0;
             }
-
-            @Override
-            public int transfer(ItemStack material, int limit, Operation operation) {
-                if (limit <= 0 || material.isEmpty() || player.getMainHandItem() != wand) return 0;
-                // RS snapshots the link and player position. Recheck the live wand because
-                // world callbacks can rebind it, move the player or disconnect the source.
-                var current = API.getNetworkItemHelper().createContext(wand, player, slot);
-                if (startingNetwork == null || !current.isActive()
-                        || current.resolveNetwork().orElse(null) != startingNetwork) {
-                    return unavailable("wands.message.rs_unavailable");
-                }
-                boolean inserting = operation == Operation.INSERT || operation == Operation.SIMULATE_INSERT;
-                var permission = inserting ? insert : extract;
-                if (open.isEmpty() || permission.isEmpty() || !SecurityHelper.isAllowed(player, open.get(), startingNetwork)
-                        || !SecurityHelper.isAllowed(player, permission.get(), startingNetwork)) {
-                    return unavailable(inserting ? "misc.refinedstorage.no_permission.insert" : "misc.refinedstorage.no_permission.extract");
-                }
-                var resource = API.getItemResourceFactory().create(material);
-                if (resource.isEmpty()) return 0;
-                var storage = startingNetwork.getComponent(StorageNetworkComponent.class);
-                var action = operation == Operation.INSERT || operation == Operation.EXTRACT ? Action.EXECUTE : Action.SIMULATE;
-                return (int) (inserting ? storage.insert(resource.get().resource(), limit, action, actor)
-                        : storage.extract(resource.get().resource(), limit, action, actor));
+            if (open.isEmpty() || extract.isEmpty() || !SecurityHelper.isAllowed(player, open.get(), startingNetwork)
+                    || !SecurityHelper.isAllowed(player, extract.get(), startingNetwork)) {
+                notice.report("misc.refinedstorage.no_permission.extract");
+                return 0;
             }
+            var resource = API.getItemResourceFactory().create(material);
+            if (resource.isEmpty()) return 0;
+            var storage = startingNetwork.getComponent(StorageNetworkComponent.class);
+            var action = simulate ? Action.SIMULATE : Action.EXECUTE;
+            return (int) storage.extract(resource.get().resource(), limit, action, actor);
         };
     }
 

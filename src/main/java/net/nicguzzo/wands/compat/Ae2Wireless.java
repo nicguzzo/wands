@@ -111,25 +111,25 @@ final class Ae2Wireless implements IGridLinkableHandler {
     static MaterialSource open(ServerPlayer player, ItemStack wand) {
         var target = linkedPosition(wand);
         if (target == null) return MaterialSource.UNAVAILABLE;
+        var notice = new WirelessNotice(player);
         var grid = reachableGrid(player, target);
         if (grid == null) {
-            Compat.displayClientMessage(player, Compat.translatable("wands.message.ae2_unavailable"), true);
+            notice.report("wands.message.ae2_unavailable");
             return MaterialSource.UNAVAILABLE;
         }
         var source = IActionSource.ofPlayer(player);
         var energy = grid.getEnergyService();
         var inventory = grid.getStorageService().getInventory();
-        return (material, limit, operation) -> {
+        return (material, limit, simulate) -> {
             if (limit <= 0 || material.isEmpty() || player.getMainHandItem() != wand) return 0;
             // A world edit can remove wireless coverage or change the grid during this action.
-            if (!target.equals(linkedPosition(wand)) || reachableGrid(player, target) != grid) return 0;
+            if (!target.equals(linkedPosition(wand)) || reachableGrid(player, target) != grid) {
+                notice.report("wands.message.ae2_unavailable");
+                return 0;
+            }
             var key = AEItemKey.of(material);
-            return (int) switch (operation) {
-                case SIMULATE_EXTRACT -> StorageHelper.poweredExtraction(energy, inventory, key, limit, source, Actionable.SIMULATE);
-                case EXTRACT -> StorageHelper.poweredExtraction(energy, inventory, key, limit, source, Actionable.MODULATE);
-                case SIMULATE_INSERT -> StorageHelper.poweredInsert(energy, inventory, key, limit, source, Actionable.SIMULATE);
-                case INSERT -> StorageHelper.poweredInsert(energy, inventory, key, limit, source, Actionable.MODULATE);
-            };
+            var action = simulate ? Actionable.SIMULATE : Actionable.MODULATE;
+            return (int) StorageHelper.poweredExtraction(energy, inventory, key, limit, source, action);
         };
     }
 }
