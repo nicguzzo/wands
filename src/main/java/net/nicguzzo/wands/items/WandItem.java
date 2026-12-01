@@ -179,6 +179,9 @@ public class WandItem extends Item {
 
     @Override
     public @NotNull InteractionResult useOn(UseOnContext context) {
+        //?if has_refined_storage {
+        /*if (net.nicguzzo.wands.compat.RefinedStorage.bind(context)) return InteractionResult.SUCCESS;
+        *///?}
         Level level = context.getLevel();
         if (!level.isClientSide()) {
             return InteractionResult.FAIL;
@@ -384,6 +387,10 @@ public class WandItem extends Item {
         //? } else {
         /*Consumer<Component> addLine = list::add;
         *///? }
+        net.nicguzzo.wands.compat.Ae2Storage.addTooltip(stack, addLine);
+        //?if has_refined_storage {
+        /*net.nicguzzo.wands.compat.RefinedStorage.addTooltip(stack, addLine);
+        *///?}
 
         WandProps.Mode mode = WandProps.getMode(stack);
         WandProps.Action action = WandProps.getAction(stack);

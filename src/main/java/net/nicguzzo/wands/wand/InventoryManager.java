@@ -7,6 +7,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.material.Fluids;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.compat.LinkedMaterialStorage;
+import net.nicguzzo.wands.compat.MaterialSource;
+import net.nicguzzo.wands.compat.SophisticatedBackpacks;
 import net.nicguzzo.wands.items.BlueprintItem;
 import net.nicguzzo.wands.items.MagicBagItem;
 import net.nicguzzo.wands.items.PaletteItem;
@@ -21,6 +24,7 @@ public class InventoryManager {
     private int[] inv_aux = new int[36];
     private int inv_aux_last = 0;
     private int blocks_sent_to_inv = 0;
+    private List<SophisticatedBackpacks.Source> backpacks;
     public int n_water_buckets_in_inventory = 0;
     public InventoryManager(Inventory playerInv) {
         this.player_inv = playerInv;
@@ -80,6 +84,18 @@ public class InventoryManager {
     }
 
     boolean place_into(Wand wand, ItemStack item_to_place) {
+        if (placeInExistingContainers(wand, item_to_place) || item_to_place.isEmpty()) return true;
+        if (wand.stop) return false;
+        for (var backpack : backpacks(wand)) {
+            int inserted = backpack.deposit(item_to_place, item_to_place.getCount());
+            item_to_place.shrink(inserted);
+            blocks_sent_to_inv += inserted;
+            if (item_to_place.isEmpty()) return true;
+        }
+        return false;
+    }
+
+    private boolean placeInExistingContainers(Wand wand, ItemStack item_to_place) {
         ItemStack oh = wand.player.getOffhandItem();
         if (!oh.isEmpty()) {
             if (WandUtils.is_shulker(oh)) {
@@ -217,6 +233,76 @@ public class InventoryManager {
             int slot = i;
             visitStorage(wand, player_inv.getItem(slot), consume,
                     replacement -> player_inv.setItem(slot, replacement));
+        }
+    }
+
+    private List<SophisticatedBackpacks.Source> backpacks(Wand wand) {
+        if (backpacks == null) backpacks = SophisticatedBackpacks.open(wand.player);
+        return backpacks;
+    }
+
+    void countExternalMaterials(Wand wand) {
+        MaterialSource linkedStorage = null;
+        for (var entry : wand.block_accounting.entrySet()) {
+            var count = entry.getValue();
+            if (count.needed <= count.in_player) continue;
+            var material = entry.getKey().getDefaultInstance();
+            int shortfall = (int) (count.needed - count.in_player);
+            for (var backpack : backpacks(wand)) {
+                shortfall -= countSource(count, backpack, material, shortfall);
+                if (shortfall == 0) break;
+            }
+            if (shortfall == 0) continue;
+            if (linkedStorage == null) {
+                linkedStorage = LinkedMaterialStorage.open(wand.player, wand.wand_stack);
+            }
+            countSource(count, linkedStorage, material, shortfall);
+        }
+    }
+
+    private int countSource(BlockAccounting count, MaterialSource source, ItemStack material, int limit) {
+        int available = source.extract(material, limit, true);
+        if (available > 0) {
+            count.sources.add(new BlockAccounting.SourceBalance(source, available));
+            count.in_external += available;
+        }
+        return available;
+    }
+
+    record Withdrawal(BlockAccounting.SourceBalance balance, int amount) {}
+
+    List<Withdrawal> reserveExternalMaterials(Item item, BlockAccounting count, int needed) {
+        var material = item.getDefaultInstance();
+        List<Withdrawal> withdrawals = new ArrayList<>();
+        for (var balance : count.sources) {
+            int request = Math.min(needed, balance.remaining);
+            if (request == 0) continue;
+            int extracted = balance.source.extract(material, request, false);
+            int remaining = extracted < request ? 0 : balance.remaining - extracted;
+            count.in_external -= balance.remaining - remaining;
+            balance.remaining = remaining;
+            if (extracted > 0) withdrawals.add(new Withdrawal(balance, extracted));
+            needed -= extracted;
+            if (needed == 0) return withdrawals;
+        }
+        returnExternalMaterials(item, count, withdrawals);
+        return null;
+    }
+
+    void returnExternalMaterials(Item item, BlockAccounting count, List<Withdrawal> withdrawals) {
+        for (var withdrawal : withdrawals) {
+            var material = item.getDefaultInstance();
+            var balance = withdrawal.balance();
+            int returned = balance.source.restore(material, withdrawal.amount());
+            balance.remaining += returned;
+            count.in_external += returned;
+            if (returned == withdrawal.amount()) continue;
+            material.setCount(withdrawal.amount() - returned);
+            //? if >=26.3 {
+            /*player_inv.placeItemBackInInventory(material, net.minecraft.util.Prediction.SERVER_ONLY);
+            *///? } else {
+            player_inv.placeItemBackInInventory(material);
+            //? }
         }
     }
 
