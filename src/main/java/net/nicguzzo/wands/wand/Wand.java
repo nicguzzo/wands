@@ -652,7 +652,7 @@ public class Wand {
             }
             if (!creative && (mode == Mode.BLAST || (materialAction && !has_water_bucket && !has_empty_bucket))) {
                 inventory.accountMaterials(this, false);
-                if (materialAction && !has_bucket) inventory.countNetworkMaterials(this);
+                if (materialAction && !has_bucket) inventory.countExternalMaterials(this);
                 block_accounting.forEach((item, count) -> {
                     if (count.needed > count.available()) {
                         Compat.displayClientMessage(player, Compat.translatable("wands.message.material_shortage",
@@ -1272,7 +1272,7 @@ public class Wand {
         boolean needs_replace = (replace_mode == 2) && !st.isAir() && !replace_fluid(st);
         boolean breaksExisting = destroy || ((replace || needs_replace) && !st.isAir());
         int cost = 0;
-        int networkCost = 0;
+        int externalCost = 0;
         if (!destroy && !use) {
             if (!has_bucket) {
                 state = resolvePlacementState(block_pos, state);
@@ -1281,7 +1281,7 @@ public class Wand {
             if (pa != null) {
                 cost = placementCost(st, state, breaksExisting);
                 if (cost > pa.available() - pa.placed) return false;
-                networkCost = (int) Math.max(0, cost - (pa.in_player - pa.placed));
+                externalCost = (int) Math.max(0, cost - (pa.in_player - pa.placed));
             }
         }
         ClaimDispatch.Action action = ClaimDispatch.Action.PLACE;
@@ -1470,15 +1470,17 @@ public class Wand {
             placed = destroyBlock(block_pos, dropLoot);
         } else if (!use) {
             if (!state.canSurvive(level, block_pos)) return false;
-            if (networkCost > 0 && !inventory.reserveNetworkMaterial(material, pa, networkCost)) return false;
+            var withdrawals = externalCost > 0 ? inventory.reserveExternalMaterials(material, pa, externalCost)
+                    : List.<InventoryManager.Withdrawal>of();
+            if (withdrawals == null) return false;
             try {
                 placed = breaksExisting ? changeMinedBlock(block_pos, state, dropLoot)
                         : level.setBlockAndUpdate(block_pos, state);
             } finally {
-                if (!placed && networkCost > 0) inventory.returnNetworkMaterial(material, pa, networkCost);
+                if (!placed && !withdrawals.isEmpty()) inventory.returnExternalMaterials(material, pa, withdrawals);
             }
             if (placed) {
-                if (pa != null) pa.placed += cost - networkCost;
+                if (pa != null) pa.placed += cost - externalCost;
                 state.getBlock().setPlacedBy(level, block_pos, state, player, state.getBlock().asItem().getDefaultInstance());
             }
         }

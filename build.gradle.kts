@@ -118,7 +118,8 @@ dependencies {
     val flan=property("flan")
     val ftbChunks=property("ftb_chunks")
     val ftbLibrary=property("ftb_library")
-    for (provider in listOf("yawp", "cadmus", "factions", "ae2", "refined_storage")) {
+    for (provider in listOf("yawp", "cadmus", "factions", "ae2", "refined_storage",
+            "sophisticated_backpacks", "sophisticated_core", "curios")) {
         prop(provider) { dependency ->
             modstitchModCompileOnly(dependency) { isTransitive = false }
         }
@@ -359,6 +360,7 @@ stonecutter {
         put("has_goml",       !("${property("goml")}".isNullOrEmpty()) )
         put("has_ae2", project.hasProperty("ae2"))
         put("has_refined_storage", project.hasProperty("refined_storage"))
+        put("has_sophisticated_backpacks", project.hasProperty("sophisticated_backpacks"))
         put("has_yawp", project.hasProperty("yawp"))
         put("has_cadmus", project.hasProperty("cadmus"))
         put("has_factions", project.hasProperty("factions"))

@@ -140,6 +140,10 @@ To link a building wand, open an ME Wireless Access Point connected to your netw
 
 On Minecraft 1.21.1 NeoForge with Refined Storage 2, crouch and right-click the Controller with the wand in your main hand. Build within range of a powered Wireless Transmitter. The wand uses carried blocks first and draws the shortfall from the linked network. See [storage and modpack integrations](INTEGRATIONS.md) for compatibility and source selection.
 
+### Sophisticated Backpacks
+
+On Minecraft 1.21.1 NeoForge, carry a Sophisticated Backpack, equip it in the chest slot, or equip it through Curios. Survival building uses backpack materials after the usual carried storage and before a linked network. Backpack storage can also collect eligible drops when mine-to-inventory is enabled.
+
 ### Pin
 
 Lock the wand's target position so you can look away, walk around, and still preview or place from the pinned block.
