@@ -345,9 +345,10 @@ public class Wand {
     }
 
     public void setActiveBlueprintId(String id) {
-        if (this.player_data != null) {
-            this.player_data.putString("ActiveBlueprint", id != null ? id : "");
+        if (this.player_data == null) {
+            this.player_data = new CompoundTag();
         }
+        this.player_data.putString("ActiveBlueprint", id != null ? id : "");
         this.force_render = true;
     }
 
@@ -1975,9 +1976,8 @@ public class Wand {
     }
 
     public void copy() {
-        if (mode == Mode.COPY) {
-            int m = mode.ordinal();
-            modes[m].place_in_buffer(this);
+        if (mode == Mode.COPY && modes != null && modes[mode.ordinal()] instanceof net.nicguzzo.wands.wand.modes.CopyMode copyMode) {
+            copyMode.copyBlocks(this);
         }
     }
 

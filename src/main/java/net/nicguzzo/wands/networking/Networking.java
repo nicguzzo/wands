@@ -569,7 +569,7 @@ public class Networking {
                     BlueprintItem.saveCopyBufferToBlueprint(target, wand.copy_paste_buffer);
                     String id = BlueprintItem.getOrCreateId(target);
                     if (player.getMainHandItem().getItem() instanceof BlueprintItem && player.getMainHandItem() != target) {
-                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target));
+                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target).copy());
                     }
                     if (player.containerMenu instanceof BlueprintMenu bm) {
                         bm.updateRowCount(0);
@@ -579,6 +579,9 @@ public class Networking {
                         SendPlayerData(player, wand.player_data);
                     }
                     player.inventoryMenu.broadcastChanges();
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.containerMenu.broadcastChanges();
+                    }
                     Compat.displayClientMessage(player, Compat.literal("Saved " + wand.copy_paste_buffer.size() + " blocks to Blueprint"), true);
                 }
                 break;
@@ -595,12 +598,15 @@ public class Networking {
                     Block replBlock = Compat.getBlockById(arg2);
                     BlueprintItem.setReplacement(target, origBlock, replBlock);
                     if (player.getMainHandItem().getItem() instanceof BlueprintItem && player.getMainHandItem() != target) {
-                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target));
+                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target).copy());
                     }
                     if (player.containerMenu instanceof BlueprintMenu bm) {
                         bm.updateRowCount(bm.scrollOffset);
                     }
                     player.inventoryMenu.broadcastChanges();
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.containerMenu.broadcastChanges();
+                    }
                 }
                 break;
             }
@@ -614,9 +620,12 @@ public class Networking {
                 if (target != null) {
                     BlueprintItem.setBlueprintName(target, arg1);
                     if (player.getMainHandItem().getItem() instanceof BlueprintItem && player.getMainHandItem() != target) {
-                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target));
+                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target).copy());
                     }
                     player.inventoryMenu.broadcastChanges();
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.containerMenu.broadcastChanges();
+                    }
                 }
                 break;
             }
