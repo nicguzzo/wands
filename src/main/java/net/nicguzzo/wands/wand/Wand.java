@@ -58,6 +58,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.nicguzzo.wands.WandsMod;
+import net.nicguzzo.wands.compat.MekanismDisassembler;
 import net.nicguzzo.wands.compat.RcId;
 import net.nicguzzo.wands.compat.claims.ClaimDispatch;
 import net.nicguzzo.wands.config.WandsConfig;
@@ -149,6 +150,7 @@ public class Wand {
 
     ItemStack offhand;
     ItemStack digger_item;
+    private Runnable disassemblerMining;
     //public int current_digger_item=-1;
     public int digger_item_slot = 0;
     public float y0 = 0.0f;
@@ -1302,6 +1304,13 @@ public class Wand {
             restricted_destroy=true;
             return false;
         }
+        if (!destroy && !use && ClaimDispatch.placesOtherHalf(state)) {
+            // Preflight both positions before Survival replacement destroys the old block.
+            if (!ClaimDispatch.canPlaceOtherHalf((ServerLevel) level, block_pos, player, state)) {
+                claimDenied = true;
+                return false;
+            }
+        }
 
         float blocksPerXp = WandsMod.config.blocks_per_xp;
         double xpCost = !creative && blocksPerXp > 0 ? 1.0 / blocksPerXp : 0;
@@ -1309,6 +1318,7 @@ public class Wand {
         no_tool = false;
         boolean _tool_would_break = false;
         boolean _wand_would_break = wand_would_break();
+        Runnable poweredMining = null;
         if (!creative) {
             if (has_water_bucket && inventory.n_water_buckets_in_inventory < 1 ){
                 return false;
@@ -1317,10 +1327,15 @@ public class Wand {
                 damaged_tool = true;
                 return false;
             }
-            if (destroy || replace || needs_replace || (use && !has_water_potion)) {
-                _can_destroy = can_destroy_or_use(st, true);
+            if (breaksExisting) {
+                BlockState target = destroy ? level.getFluidState(block_pos).createLegacyBlock() : state;
+                if (st.isAir() || st == target || (!destroy && !state.canSurvive(level, block_pos))) return false;
+            }
+            if (breaksExisting || (use && !has_water_potion)) {
+                _can_destroy = can_destroy_or_use(st, block_pos, true, breaksExisting);
+                poweredMining = disassemblerMining;
                 if (digger_item != null) {
-                    _tool_would_break = tool_would_break(digger_item);
+                    _tool_would_break = poweredMining == null && tool_would_break(digger_item);
                 } else {
                     if (use && !WandUtils.has_use_action(st) && !can_shear(st)) {
                         no_use_action = true;
@@ -1432,13 +1447,6 @@ public class Wand {
         }
 
         if (state == null) return false;
-        if (!destroy && !use && ClaimDispatch.placesOtherHalf(state)) {
-            // Preflight both positions before Survival replacement destroys the old block.
-            if (!ClaimDispatch.canPlaceOtherHalf((ServerLevel) level, block_pos, player, state)) {
-                claimDenied = true;
-                return false;
-            }
-        }
         if (creative) {
             BlockSnapshot before = BlockSnapshot.capture(level, block_pos);
             if (destroy) {
@@ -1475,8 +1483,12 @@ public class Wand {
         }
         if (placed) {
             if (pa != null) pa.placed += cost;
-            if ((destroy || replace || needs_replace) && digger_item != null && !_tool_would_break) {
-                hurt_tool(digger_item, digger_item_slot);
+            if (breaksExisting && digger_item != null && !_tool_would_break) {
+                if (poweredMining != null) {
+                    poweredMining.run();
+                } else {
+                    hurt_tool(digger_item, digger_item_slot);
+                }
             }
             if (!this.unbreakable && !_wand_would_break) hurt_main_hand(wand_stack);
             consumeXp(xpCost);
@@ -1683,11 +1695,30 @@ public class Wand {
     }
 
     public boolean can_destroy_or_use(BlockState state, boolean check_speed) {
+        return can_destroy_or_use(state, pos, check_speed, false);
+    }
+
+    private boolean can_destroy_or_use(BlockState state, BlockPos blockPos, boolean check_speed, boolean stopOnLowEnergy) {
         digger_item = null;
+        disassemblerMining = null;
+        boolean needsEnergy = false;
         boolean _needs_replace = (replace_mode == 2) && !state.isAir() && !replace_fluid(state);
         //WandItem wand_item=(WandItem)this.wand_stack.getItem();
         for (int i = 0; i < tools.length; i++) {
             if (!tools[i].empty && tools[i] != null) {
+                if (MekanismDisassembler.isDisassembler(tools[i].tool)) {
+                    if (!use && (destroy || replace || _needs_replace)) {
+                        var mining = MekanismDisassembler.prepareMining(tools[i].tool, level, blockPos.immutable(), state, player);
+                        disassemblerMining = mining.action();
+                        if (disassemblerMining != null) {
+                            digger_item = tools[i].tool;
+                            digger_item_slot = i;
+                            return true;
+                        }
+                        needsEnergy |= mining.needsEnergy();
+                    }
+                    continue;
+                }
                 if (!tool_would_break(tools[i].tool)) {
                     if (((destroy || replace || _needs_replace) && can_dig(state, check_speed, tools[i].tool)) ||
                             ((use) && (
@@ -1706,6 +1737,7 @@ public class Wand {
                 }
             }
         }
+        if (stopOnLowEnergy && needsEnergy) stop = true;
         return false;
     }
 

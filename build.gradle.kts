@@ -50,6 +50,7 @@ repositories {
             includeModule("maven.modrinth", "yawp")
             includeModule("maven.modrinth", "factions")
             includeModule("maven.modrinth", "odyssey-claims")
+            includeModule("maven.modrinth", "Ce6I4WUE") // Mekanism
         }
     }
     if (withCreate) {
@@ -120,6 +121,9 @@ dependencies {
         prop(provider) { dependency ->
             modstitchModCompileOnly(dependency) { isTransitive = false }
         }
+    }
+    prop("mekanism") { dependency ->
+        modstitchModCompileOnly(dependency) { isTransitive = false }
     }
     if(rtreeVersion!=""){
         modstitchModCompileOnly("com.jamieswhiteshirt:rtree-3i-lite-fabric:${rtreeVersion}")
@@ -357,6 +361,7 @@ stonecutter {
         put("has_goml",       !("${property("goml")}".isNullOrEmpty()) )
         put("has_yawp", project.hasProperty("yawp"))
         put("has_cadmus", project.hasProperty("cadmus"))
+        put("has_mekanism", project.hasProperty("mekanism"))
         put("has_factions", project.hasProperty("factions"))
         //put("has_opac",       false)
         //put("has_ftb_chunks", false)

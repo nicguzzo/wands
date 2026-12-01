@@ -173,6 +173,8 @@ public class NeoforgeEntrypoint {
         WandsMod.has_opac = ModList.get().isLoaded("openpartiesandclaims");
         WandsMod.has_yawp = ModList.get().isLoaded("yawp");
         WandsMod.has_cadmus = ModList.get().isLoaded("cadmus");
+        //?if has_mekanism
+        //WandsMod.has_mekanism = ModList.get().isLoaded("mekanism");
         WandsMod.log("Has opac!! " + WandsMod.has_opac, true);
 
         WandsMod.has_ftbchunks = ModList.get().isLoaded("ftbchunks");
