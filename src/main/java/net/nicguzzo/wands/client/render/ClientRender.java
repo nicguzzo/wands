@@ -80,6 +80,7 @@ public class ClientRender {
     //public static Vec3 c=new Vec3(0,0,0);
     public static BlockPos last_pos = null;
     public static Direction last_side = null;
+    private static Level last_level = null;
     static Mode last_mode;
     static Rotation last_rot = Rotation.NONE;
     //static int last_y=0;
@@ -148,6 +149,20 @@ public class ClientRender {
     static int mirroraxis=0;
 
 
+    public static void resetOnLevelChange(Level currentLevel) {
+        if (last_level != currentLevel) {
+            last_level = currentLevel;
+            if (wand != null) {
+                wand.clear(true);
+                wand.pin.clear();
+                wand.block_buffer.reset();
+                wand.level = currentLevel;
+            }
+            last_pos = null;
+            last_side = null;
+        }
+    }
+
     public static void render(PoseStack matrixStack
     //?if >=26.2 {
             /*,net.minecraft.client.renderer.SubmitNodeStorage _submitNodeStorage
@@ -166,6 +181,7 @@ public class ClientRender {
         RenderUtils.wand=wand;
         RenderUtils.random=random;
         client = Minecraft.getInstance();
+        resetOnLevelChange(client.level);
         if(client.level==null)
             return;
         LocalPlayer player = client.player;
@@ -262,7 +278,7 @@ public class ClientRender {
                 return;
             }
         }
-        if (force) {
+        if (force || wand.force_render) {
             wand.force_render = false;
             // Only apply INCSELBLOCK offset for modes that support it (skip for pin — already applied when set)
             if (WandProps.flagAppliesTo(WandProps.Flag.INCSELBLOCK, mode) && !WandProps.getFlag(stack, WandProps.Flag.INCSELBLOCK)) {
@@ -854,35 +870,28 @@ public class ClientRender {
        }
     }
     //?if >= 1.21.11 < 26.2 {
-    static private VertexConsumer getVertexConsumerDebugQuads(){
-        return bufferSource.getBuffer(RenderTypes.debugQuads());
-    }
-    static private VertexConsumer getVertexConsumerPVBlock(){
-        return bufferSource.getBuffer(RenderTypes.translucentMovingBlock());
-    }
-    static private VertexConsumer getVertexConsumerDirMode(){
-        return bufferSource.getBuffer(RenderTypes.entityTranslucent(GRID_TEXTURE.id()));
+    static private net.minecraft.client.renderer.rendertype.RenderType getRenderType(int type){
+        if (type == 0) return RenderTypes.debugQuads();
+        if (type == 1) return RenderTypes.translucentMovingBlock();
+        if (type == 2) return RenderTypes.entityTranslucent(GRID_TEXTURE.id());
+        return null;
     }
     //?}
     
     //?if >= 1.21 < 1.21.11 {
-    /*static private VertexConsumer getVertexConsumerDebugQuads(){
-        return bufferSource.getBuffer(net.minecraft.client.renderer.RenderType.debugQuads());
-    }
-    static private VertexConsumer getVertexConsumerPVBlock(){
-        return bufferSource.getBuffer(net.minecraft.client.renderer.RenderType.translucentMovingBlock());
-    }
-    static private VertexConsumer getVertexConsumerDirMode(){
-        return bufferSource.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucent(GRID_TEXTURE.id()));
+    /*static private net.minecraft.client.renderer.RenderType getRenderType(int type){
+        if (type == 0) return net.minecraft.client.renderer.RenderType.debugQuads();
+        if (type == 1) return net.minecraft.client.renderer.RenderType.translucentMovingBlock();
+        if (type == 2) return net.minecraft.client.renderer.RenderType.entityTranslucent(GRID_TEXTURE.id());
+        return null;
     }
     *///?}
     
     //?if < 1.21 {
-    /*static private VertexConsumer getVertexConsumerDebugQuads(){
-        return bufferSource.getBuffer(net.minecraft.client.renderer.RenderType.debugQuads());
-    }
-    static private VertexConsumer getVertexConsumerPVBlock(){
-        return bufferSource.getBuffer(net.minecraft.client.renderer.RenderType.translucentMovingBlock());
+    /*static private net.minecraft.client.renderer.RenderType getRenderType(int type){
+        if (type == 0) return net.minecraft.client.renderer.RenderType.debugQuads();
+        if (type == 1) return net.minecraft.client.renderer.RenderType.translucentMovingBlock();
+        return null;
     }
     static private VertexConsumer getVertexConsumerDirMode(){
         com.mojang.blaze3d.vertex.Tesselator tesselator = com.mojang.blaze3d.vertex.Tesselator.getInstance();
@@ -893,6 +902,9 @@ public class ClientRender {
         return bufferBuilder;
     }
     *///?}
+    // Flush the specific RenderType via endBatch(rt) instead of endLastBatch(), because mods like Veil
+    // (bundled by Sable) register translucentMovingBlock() as a fixed buffer; endLastBatch() only flushes
+    // shared buffers, leaving fixed buffers to be flushed on the next frame with a different ModelView matrix.
     static private void submitGeometry(PoseStack matrixStack, int type, java.util.function.BiConsumer<PoseStack, VertexConsumer> drawer) {
         //?if >= 26.2 {
             /*net.minecraft.client.renderer.rendertype.RenderType rt = null;
@@ -907,24 +919,34 @@ public class ClientRender {
                     drawer.accept(tempStack, consumer);
                 });
             }
-        *///?}else{
-            VertexConsumer consumer = null;
-            if (type == 0) consumer = getVertexConsumerDebugQuads();
-            else if (type == 1) consumer = getVertexConsumerPVBlock();
-            else if (type == 2) consumer = getVertexConsumerDirMode();
-            if (consumer != null) {
+        *///?}else if >= 1.21.11 {
+            net.minecraft.client.renderer.rendertype.RenderType rt = getRenderType(type);
+            if (rt != null) {
+                VertexConsumer consumer = bufferSource.getBuffer(rt);
                 drawer.accept(matrixStack, consumer);
-                //?if > 1.20.1 {
-                bufferSource.endLastBatch();
-                //?}else{
-                /*if (type == 2) {
-                    com.mojang.blaze3d.vertex.Tesselator.getInstance().end();
-                } else {
-                    bufferSource.endLastBatch();
-                }
-                *///?}
+                bufferSource.endBatch(rt);
             }
-        //?}
+        //?}else if > 1.20.1 {
+            /*net.minecraft.client.renderer.RenderType rt = getRenderType(type);
+            if (rt != null) {
+                VertexConsumer consumer = bufferSource.getBuffer(rt);
+                drawer.accept(matrixStack, consumer);
+                bufferSource.endBatch(rt);
+            }
+        *///?}else{
+            /*if (type == 2) {
+                VertexConsumer consumer = getVertexConsumerDirMode();
+                drawer.accept(matrixStack, consumer);
+                com.mojang.blaze3d.vertex.Tesselator.getInstance().end();
+            } else {
+                net.minecraft.client.renderer.RenderType rt = getRenderType(type);
+                if (rt != null) {
+                    VertexConsumer consumer = bufferSource.getBuffer(rt);
+                    drawer.accept(matrixStack, consumer);
+                    bufferSource.endBatch(rt);
+                }
+            }
+        *///?}
     }
     static public void consumerDirMode(VertexConsumer consumer, Matrix4f matrix, float x, float y, float z, float u, float v, int color, float nx, float ny, float nz, int light, int overlay) {
         //?if >=1.21{

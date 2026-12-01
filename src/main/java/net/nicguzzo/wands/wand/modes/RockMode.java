@@ -3,6 +3,7 @@ package net.nicguzzo.wands.wand.modes;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.config.WandsConfig;
 import net.nicguzzo.wands.networking.ClientNetworking;
 import net.nicguzzo.wands.networking.Networking;
 import net.nicguzzo.wands.wand.Wand;
@@ -65,7 +66,13 @@ public class RockMode extends WandMode {
             if(r<1){
                 return;
             }
-            int r2=r*r;
+            int maxRadius = Math.min(Math.max((int) Math.cbrt(Math.max(1, WandsConfig.max_limit)) * 3, 64), 256);
+            if (r > maxRadius) {
+                wand.limit_reached = true;
+                wand.valid = false;
+                return;
+            }
+            long r2 = (long) r * (long) r;
 
             int x1=xc-r;
             int y1=yc-r;
@@ -77,20 +84,21 @@ public class RockMode extends WandMode {
             wand.block_buffer.min_y = y1;
             wand.block_buffer.max_y = y2;
             int x,y,z;
-            int xx,yy,zz;
+            long xx,yy,zz;
             double n;
             //WandsMod.log( String.format("%d,%d,%d",x1,y1,z1),true);
             //WandsMod.log( String.format("%d,%d,%d",rx,ry,rz),true);
 
             x=-r;
-            for(int i=x1;i<=x2;i++,x++){
-                xx=x*x;
+            for(int i=x1;i<=x2 && !wand.limit_reached;i++,x++){
+                xx=(long)x*x;
                 y=-r;
-                for(int j=y1;j<=y2;j++,y++){
-                    yy=y*y;
+                for(int j=y1;j<=y2 && !wand.limit_reached;j++,y++){
+                    if (wand.level.isOutsideBuildHeight(j)) continue;
+                    yy=(long)y*y;
                     z=-r;
-                    for(int k=z1;k<=z2;k++,z++){
-                        zz=z*z;
+                    for(int k=z1;k<=z2 && !wand.limit_reached;k++,z++){
+                        zz=(long)z*z;
                         //?if < 26.3 {
                         n=noise.getValue(x+rx,y+ry,z+rz)*nf;
                         //?} else {

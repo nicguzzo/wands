@@ -1,0 +1,160 @@
+{
+  "recipes": {
+    "wands:wooden_wand": {
+      "output": "wands:wooden_wand",
+      "count": 1,
+      "pattern": [
+        "  /",
+        " / ",
+        "#  "
+      ],
+      "key": {
+        "#": [
+          "minecraft:oak_log",
+          "minecraft:spruce_log",
+          "minecraft:birch_log",
+          "minecraft:dark_oak_log"
+        ],
+        "/": "minecraft:stick"
+      }
+    },
+    "wands:stone_wand": {
+      "output": "wands:stone_wand",
+      "count": 1,
+      "pattern": [
+        "  /",
+        " / ",
+        "#  "
+      ],
+      "key": {
+        "#": [
+          "minecraft:cobblestone",
+          "minecraft:cobbled_deepslate"
+        ],
+        "/": "minecraft:stick"
+      }
+    },
+    "wands:copper_wand": {
+      "output": "wands:copper_wand",
+      "count": 1,
+      "pattern": [
+        "  /",
+        " / ",
+        "#  "
+      ],
+      "key": {
+        "#": "minecraft:copper_ingot",
+        "/": "minecraft:stick"
+      }
+    },
+    "wands:iron_wand": {
+      "output": "wands:iron_wand",
+      "count": 1,
+      "pattern": [
+        "  /",
+        " / ",
+        "#  "
+      ],
+      "key": {
+        "#": "minecraft:iron_ingot",
+        "/": "minecraft:stick"
+      }
+    },
+    "wands:gold_wand": {
+      "output": "wands:gold_wand",
+      "count": 1,
+      "pattern": [
+        "  /",
+        " / ",
+        "#  "
+      ],
+      "key": {
+        "#": "minecraft:gold_ingot",
+        "/": "minecraft:stick"
+      }
+    },
+    "wands:diamond_wand": {
+      "output": "wands:diamond_wand",
+      "count": 1,
+      "pattern": [
+        "  /",
+        " / ",
+        "#  "
+      ],
+      "key": {
+        "#": "minecraft:diamond",
+        "/": "minecraft:stick"
+      }
+    },
+    "wands:palette": {
+      "output": "wands:palette",
+      "count": 1,
+      "pattern": [
+        "###",
+        "#/#",
+        "###"
+      ],
+      "key": {
+        "#": "minecraft:item_frame",
+        "/": "minecraft:chest"
+      }
+    },
+    "wands:blueprint": {
+      "output": "wands:blueprint",
+      "count": 1,
+      "ingredients": [
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:paper",
+        "minecraft:blue_dye",
+        "minecraft:white_dye"
+      ]
+    },
+    "wands:magic_bag_1": {
+      "output": "wands:magic_bag_1",
+      "count": 1,
+      "pattern": [
+        "#P#",
+        "RER",
+        "RRR"
+      ],
+      "key": {
+        "#": "minecraft:string",
+        "P": "minecraft:purple_dye",
+        "R": "minecraft:rabbit_hide",
+        "E": "minecraft:ender_pearl"
+      }
+    },
+    "wands:magic_bag_2": {
+      "output": "wands:magic_bag_2",
+      "count": 1,
+      "pattern": [
+        "#P#",
+        "RER",
+        "RRR"
+      ],
+      "key": {
+        "#": "minecraft:string",
+        "P": "minecraft:orange_dye",
+        "R": "minecraft:rabbit_hide",
+        "E": "minecraft:ender_eye"
+      }
+    },
+    "wands:magic_bag_3": {
+      "output": "wands:magic_bag_3",
+      "count": 1,
+      "pattern": [
+        "#P#",
+        "RER",
+        "RRR"
+      ],
+      "key": {
+        "#": "minecraft:string",
+        "P": "minecraft:magenta_dye",
+        "R": "minecraft:rabbit_hide",
+        "E": "minecraft:nether_star"
+      }
+    }
+  }
+}

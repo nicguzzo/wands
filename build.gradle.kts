@@ -2,6 +2,7 @@ plugins {
 //    id("dev.isxander.modstitch.base") version "0.5.12"
     id("dev.isxander.modstitch.base") version "0.8.4"
     id("dev.isxander.modstitch.publishing") version "0.8.4"
+    id("com.gradleup.shadow") version "9.4.1"
 }
 
 fun prop(name: String, consumer: (prop: String) -> Unit) {
@@ -52,6 +53,7 @@ repositories {
             includeModule("maven.modrinth", "yawp")
             includeModule("maven.modrinth", "factions")
             includeModule("maven.modrinth", "odyssey-claims")
+            includeModule("maven.modrinth", "Ce6I4WUE") // Mekanism
         }
     }
     if (withCreate) {
@@ -95,7 +97,25 @@ configurations.configureEach {
     }
 }
 
+val shade: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+configurations.named("implementation") {
+    extendsFrom(shade)
+}
+configurations.findByName("additionalRuntimeClasspath")?.extendsFrom(shade)
+
 dependencies {
+    shade("org.commonmark:commonmark:0.24.0")
+    shade("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
+    shade("com.twelvemonkeys.imageio:imageio-webp:3.12.0")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation("com.google.code.gson:gson:2.11.0")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
     modstitch.loom {
         modstitchModImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric-api")}")
         modstitchModImplementation("com.terraformersmc:modmenu:${property("modmenu_version")}")
@@ -123,6 +143,9 @@ dependencies {
         prop(provider) { dependency ->
             modstitchModCompileOnly(dependency) { isTransitive = false }
         }
+    }
+    prop("mekanism") { dependency ->
+        modstitchModCompileOnly(dependency) { isTransitive = false }
     }
     if(rtreeVersion!=""){
         modstitchModCompileOnly("com.jamieswhiteshirt:rtree-3i-lite-fabric:${rtreeVersion}")
@@ -363,6 +386,7 @@ stonecutter {
         put("has_sophisticated_backpacks", project.hasProperty("sophisticated_backpacks"))
         put("has_yawp", project.hasProperty("yawp"))
         put("has_cadmus", project.hasProperty("cadmus"))
+        put("has_mekanism", project.hasProperty("mekanism"))
         put("has_factions", project.hasProperty("factions"))
         //put("has_opac",       false)
         //put("has_ftb_chunks", false)
@@ -486,6 +510,70 @@ base {
 
 tasks.withType<org.gradle.jvm.tasks.Jar> {
     archiveVersion.set("")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+}
+
+val shadowJarTask = tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar") {
+    configurations.set(listOf(shade))
+    relocate("org.commonmark", "net.nicguzzo.wands.shaded.commonmark")
+    relocate("com.twelvemonkeys", "net.nicguzzo.wands.shaded.twelvemonkeys")
+    exclude(
+        "META-INF/MANIFEST.MF",
+        "META-INF/*.SF",
+        "META-INF/*.DSA",
+        "META-INF/*.RSA",
+        "META-INF/services/**",
+        "module-info.class",
+        "**/module-info.class",
+        "META-INF/versions/*/module-info.class"
+    )
+    if (modstitch.isModDevGradleLegacy) {
+        dependsOn(tasks.compileJava)
+        from(layout.buildDirectory.dir("mixin")) {
+            include("*.refmap.json")
+        }
+    }
+}
+
+afterEvaluate {
+    val remapTaskName = when {
+        tasks.findByName("remapJar") != null -> "remapJar"
+        tasks.findByName("reobfJar") != null -> "reobfJar"
+        else -> null
+    }
+    tasks.named<org.gradle.jvm.tasks.Jar>("jar") {
+        archiveClassifier.set("slim")
+    }
+    if (remapTaskName != null) {
+        shadowJarTask.configure {
+            archiveClassifier.set("dev-shadow")
+        }
+        tasks.named(remapTaskName).configure {
+            dependsOn(shadowJarTask)
+            val getter = listOf("getInputFile", "getInput", "getInputJar")
+                .firstNotNullOfOrNull { name ->
+                    try { this.javaClass.getMethod(name) } catch (_: NoSuchMethodException) { null }
+                } ?: error("Cannot find input file property on ${this.javaClass.name}: ${this.javaClass.methods.map { it.name }.filter { it.contains("Input", ignoreCase = true) }}")
+            val inputFileProp = getter.invoke(this) as RegularFileProperty
+            inputFileProp.set(shadowJarTask.flatMap { it.archiveFile })
+            if (this is org.gradle.jvm.tasks.Jar) {
+                archiveClassifier.set("")
+            }
+        }
+    } else {
+        shadowJarTask.configure {
+            archiveClassifier.set("")
+        }
+        tasks.named("assemble").configure {
+            dependsOn(shadowJarTask)
+        }
+        publishMods {
+            file.set(shadowJarTask.flatMap { it.archiveFile })
+        }
+    }
 }
 
 tasks.matching { it.name == "runClient" }.configureEach {

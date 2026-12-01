@@ -1,0 +1,9 @@
+Building Wands embeds and relocates the following open-source pure-Java libraries:
+
+1. commonmark-java (org.commonmark:commonmark, org.commonmark:commonmark-ext-gfm-tables)
+   License: BSD-2-Clause
+   Upstream: https://github.com/commonmark/commonmark-java
+
+2. TwelveMonkeys ImageIO WebP plugin and core modules (com.twelvemonkeys.imageio:imageio-webp)
+   License: BSD-3-Clause
+   Upstream: https://github.com/haraldk/TwelveMonkeys

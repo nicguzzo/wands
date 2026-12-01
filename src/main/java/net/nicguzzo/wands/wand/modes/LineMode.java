@@ -1,6 +1,7 @@
 package net.nicguzzo.wands.wand.modes;
 
 import net.minecraft.core.BlockPos;
+import net.nicguzzo.wands.config.WandsConfig;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandMode;
 
@@ -19,31 +20,25 @@ public class LineMode extends WandMode {
             // Pre-set min/max Y for gradient palette mode
             wand.block_buffer.min_y = Math.min(y1, y2);
             wand.block_buffer.max_y = Math.max(y1, y2);
-            int dx, dy, dz, xs, ys, zs, lp1, lp2;
-            dx = Math.abs(x2 - x1);
-            dy = Math.abs(y2 - y1);
-            dz = Math.abs(z2 - z1);
-            if (x2 > x1) {
-                xs = 1;
-            } else {
-                xs = -1;
+            long dx = Math.abs((long) x2 - x1);
+            long dy = Math.abs((long) y2 - y1);
+            long dz = Math.abs((long) z2 - z1);
+            long maxAxis = Math.max((long) WandsConfig.max_limit, 4096L);
+            if (dx > maxAxis || dy > maxAxis || dz > maxAxis) {
+                wand.limit_reached = true;
+                wand.valid = false;
+                return;
             }
-            if (y2 > y1) {
-                ys = 1;
-            } else {
-                ys = -1;
-            }
-            if (z2 > z1) {
-                zs = 1;
-            } else {
-                zs = -1;
-            }
+            int xs = (x2 > x1) ? 1 : -1;
+            int ys = (y2 > y1) ? 1 : -1;
+            int zs = (z2 > z1) ? 1 : -1;
+            long lp1, lp2;
             wand.add_to_buffer(x1, y1, z1);
             // X
             if (dx >= dy && dx >= dz) {
                 lp1 = 2 * dy - dx;
                 lp2 = 2 * dz - dx;
-                while (x1 != x2) {
+                while (x1 != x2 && !wand.limit_reached) {
                     x1 += xs;
                     if (lp1 >= 0) {
                         y1 += ys;
@@ -60,7 +55,7 @@ public class LineMode extends WandMode {
             } else if (dy >= dx && dy >= dz) {
                 lp1 = 2 * dx - dy;
                 lp2 = 2 * dz - dy;
-                while (y1 != y2) {
+                while (y1 != y2 && !wand.limit_reached) {
                     y1 += ys;
                     if (lp1 >= 0) {
                         x1 += xs;
@@ -77,7 +72,7 @@ public class LineMode extends WandMode {
             } else {
                 lp1 = 2 * dy - dz;
                 lp2 = 2 * dx - dz;
-                while (z1 != z2) {
+                while (z1 != z2 && !wand.limit_reached) {
                     z1 += zs;
                     if (lp1 >= 0) {
                         y1 += ys;

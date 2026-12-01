@@ -112,7 +112,7 @@ public class BlueprintScreen extends AbstractContainerScreen<BlueprintMenu> {
         if (mc.player != null) {
             ItemStack mainHand = mc.player.getMainHandItem();
             if (mainHand.getItem() instanceof BlueprintItem) {
-                CompoundTag bpTag = BlueprintItem.getBlueprintTag(this.menu.blueprint);
+                CompoundTag bpTag = BlueprintItem.getBlueprintTag(this.menu.blueprint).copy();
                 BlueprintItem.saveBlueprintTag(mainHand, bpTag);
             }
         }

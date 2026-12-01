@@ -105,6 +105,8 @@ public class WandScreen extends Screen {
     Btn pickToolsButton;
     Btn blueprintsButton;
     Btn modeBlueprintsButton;
+    Btn handbookButton;
+    Btn modeHelpButton;
     Btn configButton;
 
     // Mode Options Section
@@ -480,6 +482,14 @@ public class WandScreen extends Screen {
         });
         blueprintsButton.withTooltip(Compat.translatable("screen.wands.blueprints"), Compat.translatable("tooltip.wands.blueprints"));
         section.add(blueprintsButton);
+
+        // Handbook button - opens in-game guide book
+        Screen handbookParent = this;
+        handbookButton = new Btn(0, 0, CONTENT_WIDTH, 14, Compat.translatable("screen.wands.handbook").copy().append("..."), (mouseX, mouseY) -> {
+            HandbookScreen.openLast(handbookParent);
+        });
+        handbookButton.withTooltip(Compat.translatable("screen.wands.handbook"), Compat.translatable("tooltip.wands.handbook"));
+        section.add(handbookButton);
 
         // Config button - text button with "..."
         if (WandsMod.platform != 2) {
@@ -964,6 +974,15 @@ public class WandScreen extends Screen {
         toolsSection.recalculateBounds();
         wdgets.add(toolsSection);
 
+        // Compact '?' button to jump directly to the active mode's handbook entry
+        Screen helpParent = this;
+        modeHelpButton = new Btn(0, 0, 16, 14, Compat.literal("?"), (mouseX, mouseY) -> {
+            WandProps.Mode activeMode = WandProps.getMode(getPlayerHeldWand());
+            HandbookScreen.openForMode(helpParent, activeMode);
+        });
+        modeHelpButton.centerText = true;
+        wdgets.add(modeHelpButton);
+
         // Add tabs LAST so section widgets get click priority over tabs
         wdgets.add(modeTabs);
 
@@ -1007,6 +1026,15 @@ public class WandScreen extends Screen {
                 modeTabs.selected = modeIndex;
                 modeOptionsSection.visible = true;
                 toolsSection.visible = false;
+            }
+
+            if (modeHelpButton != null) {
+                modeHelpButton.visible = !isToolsTabSelected;
+                Component modeTitle = Compat.translatable(currentMode.toString());
+                modeHelpButton.withTooltip(
+                    Compat.translatable("tooltip.wands.handbook_mode_title", modeTitle),
+                    Compat.translatable("tooltip.wands.handbook_mode")
+                );
             }
 
             // Update mode-specific widget visibility using the map
@@ -1107,6 +1135,10 @@ public class WandScreen extends Screen {
         }
 
         update_selections();
+        if (modeHelpButton != null) {
+            modeHelpButton.x = panelRight - INNER_PADDING - modeHelpButton.width;
+            modeHelpButton.y = panelBottom - INNER_PADDING - modeHelpButton.height;
+        }
         for (Wdgt wdget : wdgets) {
             if (wdget.visible) {
                     wdget.render(gui, this.font, mouseX, mouseY);

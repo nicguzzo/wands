@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.nicguzzo.wands.config.WandsConfig;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandMode;
 import net.nicguzzo.wands.wand.WandProps;
@@ -47,6 +48,9 @@ public class AreaMode extends WandMode {
 
         BlockPos pos2 = bpos.relative(wand.getSide());
         if (!wand.block_buffer.in_buffer(pos2)) {
+            if (!WandUtils.isChunkLoaded(wand.level, bpos) || !WandUtils.isChunkLoaded(wand.level, pos2)) {
+                return 0;
+            }
             BlockState bs1 = wand.level.getBlockState(bpos);
             BlockState bs2 = wand.level.getBlockState(pos2);
             if (wand.block_buffer.get_length() < wand.limit &&

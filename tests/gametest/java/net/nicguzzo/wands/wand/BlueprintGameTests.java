@@ -287,6 +287,77 @@ public class BlueprintGameTests implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void survivalPasteReplaceSkipsAirAndReplacesSolidTarget(GameTestHelper test) {
+        BlockPos origin = new BlockPos(2, 2, 2);
+        ServerPlayer player = prepareSurvivalPasteWithAirAndStone(test, origin, true);
+        ItemStack pickaxe = player.getInventory().getItem(1);
+
+        paste(test, player, origin, WandProps.Action.REPLACE);
+
+        test.assertBlockPresent(Blocks.AIR, origin);
+        test.assertBlockPresent(Blocks.OAK_PLANKS, origin.east());
+        test.assertTrue(player.getInventory().countItem(Items.OAK_PLANKS) == 2,
+                "Paste + Replace must consume one plank for the solid target only");
+        test.assertTrue(pickaxe.getDamageValue() == 1, "Only the solid target should cost pickaxe durability");
+        test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "Only the solid target should cost wand durability");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void survivalPastePlaceFillsAirAndLeavesSolidTarget(GameTestHelper test) {
+        BlockPos origin = new BlockPos(2, 2, 2);
+        ServerPlayer player = prepareSurvivalPasteWithAirAndStone(test, origin, true);
+        ItemStack pickaxe = player.getInventory().getItem(1);
+
+        paste(test, player, origin, WandProps.Action.PLACE);
+
+        test.assertBlockPresent(Blocks.OAK_PLANKS, origin);
+        test.assertBlockPresent(Blocks.STONE, origin.east());
+        test.assertTrue(player.getInventory().countItem(Items.OAK_PLANKS) == 2,
+                "Paste + Place must consume one plank for the air target only");
+        test.assertTrue(pickaxe.getDamageValue() == 0, "Filling air must keep the pickaxe undamaged");
+        test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "Only the air target should cost wand durability");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void survivalPasteReplaceTargetsAirWhenEnabledWithoutTool(GameTestHelper test) {
+        BlockPos origin = new BlockPos(2, 2, 2);
+        ServerPlayer player = prepareSurvivalPasteWithAirAndStone(test, origin, false);
+        WandProps.setFlag(player.getMainHandItem(), WandProps.Flag.TARGET_AIR, true);
+
+        paste(test, player, origin, WandProps.Action.REPLACE);
+
+        test.assertBlockPresent(Blocks.OAK_PLANKS, origin);
+        test.assertBlockPresent(Blocks.STONE, origin.east());
+        test.assertTrue(player.getInventory().countItem(Items.OAK_PLANKS) == 2,
+                "Target air must consume one plank even when no mining tool is selected");
+        test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "Only the air target should cost wand durability");
+        test.succeed();
+    }
+
+    private ServerPlayer prepareSurvivalPasteWithAirAndStone(GameTestHelper test, BlockPos origin, boolean selectPickaxe) {
+        ServerPlayer player = player(test, GameType.SURVIVAL);
+        ItemStack blueprint = blank();
+        var plank = Blocks.OAK_PLANKS.defaultBlockState();
+        BlueprintItem.saveCopyBufferToBlueprint(blueprint, List.of(
+                new CopyBuffer(BlockPos.ZERO, plank), new CopyBuffer(new BlockPos(1, 0, 0), plank)));
+        if (selectPickaxe) {
+            player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
+            PlayerWand.get(player).player_data.putIntArray("Tools", new int[]{1});
+        }
+        player.getInventory().setItem(2, blueprint);
+        player.getInventory().setItem(3, new ItemStack(Items.OAK_PLANKS, 3));
+        player.giveExperiencePoints(20);
+        action(player, 3, BlueprintItem.getId(blueprint), "");
+        test.setBlock(origin.below(), Blocks.STONE);
+        test.setBlock(origin.east().below(), Blocks.STONE);
+        test.setBlock(origin, Blocks.AIR);
+        test.setBlock(origin.east(), Blocks.STONE);
+        return player;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void denseBlueprintPreservesOffsetsAcrossSignedPackingBoundaries(GameTestHelper test) {
         ItemStack blueprint = blank();
         List<CopyBuffer> dense = new ArrayList<>();
@@ -388,6 +459,70 @@ public class BlueprintGameTests implements FabricGameTest {
         action(player, 4, BlueprintItem.getId(clientSynchronizedCopy), "");
         test.assertTrue(BlueprintItem.getTotalBlockCount(blueprint) == 1,
                 "Saving by the synchronized ID left the pristine server-side blueprint empty");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void copyModePreviewDoesNotClearSelectedBlueprintReplacement(GameTestHelper test) {
+        ServerPlayer player = player(test, GameType.CREATIVE);
+        ItemStack wandStack = player.getMainHandItem();
+        BlockPos source = new BlockPos(2, 2, 2);
+        BlockPos absSource = test.absolutePos(source);
+        test.setBlock(source, Blocks.SPRUCE_LOG);
+
+        // Simulate client-side Copy click: P1/P2 remain set for bbox extension after copy().
+        Wand clientWand = new Wand();
+        clientWand.player = player;
+        clientWand.level = test.getLevel();
+        clientWand.wand_stack = wandStack;
+        clientWand.mode = WandProps.Mode.COPY;
+        clientWand.preview = true;
+        clientWand.pos = absSource;
+        clientWand.setP1(absSource);
+        clientWand.setP2(absSource);
+        clientWand.copy();
+        test.assertTrue(clientWand.copy_paste_buffer.size() == 1
+                && clientWand.copy_paste_buffer.get(0).state.is(Blocks.SPRUCE_LOG),
+                "Explicit copy() should populate the in-memory copy buffer");
+
+        // Save copy to a blueprint in the offhand, replace spruce_log -> white_concrete, and activate it.
+        ItemStack blueprint = blank();
+        BlueprintItem.saveCopyBufferToBlueprint(blueprint, clientWand.copy_paste_buffer);
+        BlueprintItem.setReplacement(blueprint, Blocks.SPRUCE_LOG, Blocks.WHITE_CONCRETE);
+        String blueprintId = BlueprintItem.getId(blueprint);
+        player.setItemInHand(InteractionHand.OFF_HAND, blueprint);
+        clientWand.setActiveBlueprintId(blueprintId);
+
+        // Mutate the copied world block and run a Copy mode preview tick while P1/P2 are still set.
+        test.setBlock(source, Blocks.STONE);
+        clientWand.valid = false;
+        clientWand.get_mode().place_in_buffer(clientWand);
+        test.assertTrue(clientWand.valid, "Copy preview should still compute a valid bounding box");
+        test.assertTrue(blueprintId.equals(clientWand.getActiveBlueprintId()),
+                "Copy mode preview must not clear ActiveBlueprint while P1/P2 remain set");
+        test.assertTrue(clientWand.copy_paste_buffer.get(0).state.is(Blocks.SPRUCE_LOG),
+                "Copy mode preview must not overwrite the in-memory copy buffer");
+
+        // Switch to Paste mode and run a preview pass; the preview buffer must show the replacement block.
+        BlockPos target = new BlockPos(5, 2, 2);
+        test.setBlock(target, Blocks.AIR);
+        clientWand.mode = WandProps.Mode.PASTE;
+        clientWand.pos = test.absolutePos(target);
+        clientWand.rotation = Rotation.NONE;
+        clientWand.get_mode().place_in_buffer(clientWand);
+        test.assertTrue(clientWand.block_buffer.get_length() == 1
+                && clientWand.block_buffer.state[0].is(Blocks.WHITE_CONCRETE),
+                "Paste preview should render the blueprint replacement block instead of the original copied block");
+
+        // An explicit Copy click still switches back to the newly copied in-memory buffer.
+        clientWand.mode = WandProps.Mode.COPY;
+        clientWand.setP1(absSource);
+        clientWand.setP2(absSource);
+        clientWand.copy();
+        test.assertTrue(clientWand.getActiveBlueprintId().isEmpty()
+                && clientWand.copy_paste_buffer.size() == 1
+                && clientWand.copy_paste_buffer.get(0).state.is(Blocks.STONE),
+                "Explicit copy() should refresh the in-memory buffer and clear ActiveBlueprint");
         test.succeed();
     }
 }

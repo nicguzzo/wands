@@ -2,6 +2,7 @@ package net.nicguzzo.wands.wand.modes;
 
 
 import net.minecraft.core.BlockPos;
+import net.nicguzzo.wands.config.WandsConfig;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandMode;
 import net.nicguzzo.wands.wand.WandProps;
@@ -19,11 +20,20 @@ public class CircleMode extends WandMode {
             int zc = wand.getP1().getZ();
             // Use P2 if set (placement - already offset), otherwise use effective pos (preview)
             BlockPos radiusPos = (wand.getP2() != null) ? wand.getP2() : wand.getEffectiveEndPos();
-            int px = radiusPos.getX() - xc;
-            int py = radiusPos.getY() - yc;
-            int pz = radiusPos.getZ() - zc;
-            // log("circle plane:"+plane+ " fill: "+fill);
-            int r = (int) Math.sqrt(px * px + py * py + pz * pz);
+            double px = (double) radiusPos.getX() - xc;
+            double py = (double) radiusPos.getY() - yc;
+            double pz = (double) radiusPos.getZ() - zc;
+            double dist = Math.sqrt(px * px + py * py + pz * pz);
+            int maxRadius = fill
+                    ? Math.min(Math.max((int) Math.sqrt(Math.max(1, WandsConfig.max_limit)) * 4, 256), 2048)
+                    : Math.min(Math.max(WandsConfig.max_limit, 512), 4096);
+            if (dist > maxRadius) {
+                wand.radius = (int) Math.min(dist, Integer.MAX_VALUE);
+                wand.limit_reached = true;
+                wand.valid = false;
+                return;
+            }
+            int r = (int) dist;
             int radius=r+1;
             wand.radius = r;
             if(r<1){
@@ -45,15 +55,15 @@ public class CircleMode extends WandMode {
                         d+=  2 * (z - x) + 1;
                     }
                     //break;
-                }while(z<=x);
-                if (fill  && !even) {
+                }while(z<=x && !wand.limit_reached);
+                if (fill  && !even && !wand.limit_reached) {
                     if(r==1){
                         wand.add_to_buffer(xc, yc, zc);
                     }else {
-                        int r2 = r * r;
-                        for (z = -r; z <= r; z++) {
-                            for (x = -r; x <= r; x++) {
-                                if ( (x * x) + (z * z) < r2) {
+                        long r2 = (long) r * (long) r;
+                        for (z = -r; z <= r && !wand.limit_reached; z++) {
+                            for (x = -r; x <= r && !wand.limit_reached; x++) {
+                                if ( ((long) x * x) + ((long) z * z) < r2) {
                                     wand.add_to_buffer(xc + x, yc, zc + z);
                                 }
                             }
@@ -75,15 +85,15 @@ public class CircleMode extends WandMode {
                         d+=  2 * (y - x) + 1;
                     }
                     //break;
-                }while(y<=x);
-                if (fill  && !even) {
+                }while(y<=x && !wand.limit_reached);
+                if (fill  && !even && !wand.limit_reached) {
                     if(r==1){
                         wand.add_to_buffer(xc, yc, zc);
                     }else {
-                        int r2 = r * r;
-                        for (y = -r; y <= r; y++) {
-                            for (x = -r; x <= r; x++) {
-                                if ((x * x) + (y * y) <= r2) {
+                        long r2 = (long) r * (long) r;
+                        for (y = -r; y <= r && !wand.limit_reached; y++) {
+                            for (x = -r; x <= r && !wand.limit_reached; x++) {
+                                if (((long) x * x) + ((long) y * y) <= r2) {
                                     wand.add_to_buffer(xc + x, yc + y, zc);
                                 }
                             }
@@ -106,12 +116,12 @@ public class CircleMode extends WandMode {
                         d+=  2 * (y - z) + 1;
                     }
                     //break;
-                }while(y<=z);
-                if (fill && !even) {
-                    int r2 = r * r;
-                    for (z = -r; z <= r; z++) {
-                        for (y = -r; y <= r; y++) {
-                            if ((y * y) + (z * z) <= r2) {
+                }while(y<=z && !wand.limit_reached);
+                if (fill && !even && !wand.limit_reached) {
+                    long r2 = (long) r * (long) r;
+                    for (z = -r; z <= r && !wand.limit_reached; z++) {
+                        for (y = -r; y <= r && !wand.limit_reached; y++) {
+                            if (((long) y * y) + ((long) z * z) <= r2) {
                                 wand.add_to_buffer(xc, yc + y, zc + z);
                             }
                         }

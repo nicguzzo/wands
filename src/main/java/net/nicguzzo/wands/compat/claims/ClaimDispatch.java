@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.PistonType;
 import net.nicguzzo.wands.WandsMod;
+import net.nicguzzo.wands.utils.WandUtils;
 
 public class ClaimDispatch {
 
@@ -28,6 +29,7 @@ public class ClaimDispatch {
         } else if (existing.is(Blocks.PISTON_HEAD)) {
             var facing = existing.getValue(BlockStateProperties.FACING);
             other = pos.relative(facing.getOpposite());
+            if (!WandUtils.isChunkLoaded(level, other)) return false;
             var base = level.getBlockState(other);
             var matchingBase = existing.getValue(BlockStateProperties.PISTON_TYPE) == PistonType.STICKY ? Blocks.STICKY_PISTON : Blocks.PISTON;
             return !base.is(matchingBase) || !base.getValue(BlockStateProperties.EXTENDED)
@@ -35,12 +37,14 @@ public class ClaimDispatch {
         } else if ((existing.is(Blocks.PISTON) || existing.is(Blocks.STICKY_PISTON)) && existing.getValue(BlockStateProperties.EXTENDED)) {
             var facing = existing.getValue(BlockStateProperties.FACING);
             other = pos.relative(facing);
+            if (!WandUtils.isChunkLoaded(level, other)) return false;
             var head = level.getBlockState(other);
             return !head.is(Blocks.PISTON_HEAD) || head.getValue(BlockStateProperties.FACING) != facing
                     || claimCanInteract(level, other, player, Action.BREAK, null);
         } else {
             return true;
         }
+        if (!WandUtils.isChunkLoaded(level, other)) return false;
         return !level.getBlockState(other).is(existing.getBlock()) || claimCanInteract(level, other, player, Action.BREAK, null);
     }
 
@@ -56,6 +60,7 @@ public class ClaimDispatch {
         } else {
             other = pos.above();
         }
+        if (!WandUtils.isChunkLoaded(level, other)) return false;
         BlockState existing = level.getBlockState(other);
         return canChange(level, other, player, existing, existing.canBeReplaced() ? Action.PLACE : Action.REPLACE, state);
     }

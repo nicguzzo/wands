@@ -2,6 +2,7 @@ package net.nicguzzo.wands.networking;
 
 
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
@@ -479,8 +480,12 @@ public class Networking {
             return;
         }
 
-        if (!has_p1) {
+        if (!has_p1 || p1 == null || side == null || hit == null) {
             //WandsMod.LOGGER.info("needs at least 1 position");
+            return;
+        }
+        if (!WandUtils.isChunkLoaded(level, p1) || (has_p2 && p2 != null && !WandUtils.isChunkLoaded(level, p2))) {
+            Compat.displayClientMessage(player, Compat.translatable("wands.message.unloaded_chunks").withStyle(ChatFormatting.RED), true);
             return;
         }
         BlockState block_state;
@@ -500,7 +505,9 @@ public class Networking {
         boolean modeSupportsIncSel = WandProps.flagAppliesTo(WandProps.Flag.INCSELBLOCK, mode);
         if (block_state.isAir() && modeSupportsIncSel && !WandProps.getFlag(stack, WandProps.Flag.INCSELBLOCK)) {
             for (Direction dir : Direction.values()) {
-                BlockState adjacent = level.getBlockState(p1.relative(dir));
+                BlockPos adjPos = p1.relative(dir);
+                if (!WandUtils.isChunkLoaded(level, adjPos)) continue;
+                BlockState adjacent = level.getBlockState(adjPos);
                 if (!adjacent.isAir()) {
                     block_state = adjacent;
                     break;
@@ -562,7 +569,7 @@ public class Networking {
                     BlueprintItem.saveCopyBufferToBlueprint(target, wand.copy_paste_buffer);
                     String id = BlueprintItem.getOrCreateId(target);
                     if (player.getMainHandItem().getItem() instanceof BlueprintItem && player.getMainHandItem() != target) {
-                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target));
+                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target).copy());
                     }
                     if (player.containerMenu instanceof BlueprintMenu bm) {
                         bm.updateRowCount(0);
@@ -572,6 +579,9 @@ public class Networking {
                         SendPlayerData(player, wand.player_data);
                     }
                     player.inventoryMenu.broadcastChanges();
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.containerMenu.broadcastChanges();
+                    }
                     Compat.displayClientMessage(player, Compat.literal("Saved " + wand.copy_paste_buffer.size() + " blocks to Blueprint"), true);
                 }
                 break;
@@ -588,12 +598,15 @@ public class Networking {
                     Block replBlock = Compat.getBlockById(arg2);
                     BlueprintItem.setReplacement(target, origBlock, replBlock);
                     if (player.getMainHandItem().getItem() instanceof BlueprintItem && player.getMainHandItem() != target) {
-                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target));
+                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target).copy());
                     }
                     if (player.containerMenu instanceof BlueprintMenu bm) {
                         bm.updateRowCount(bm.scrollOffset);
                     }
                     player.inventoryMenu.broadcastChanges();
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.containerMenu.broadcastChanges();
+                    }
                 }
                 break;
             }
@@ -607,9 +620,12 @@ public class Networking {
                 if (target != null) {
                     BlueprintItem.setBlueprintName(target, arg1);
                     if (player.getMainHandItem().getItem() instanceof BlueprintItem && player.getMainHandItem() != target) {
-                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target));
+                        BlueprintItem.saveBlueprintTag(player.getMainHandItem(), BlueprintItem.getBlueprintTag(target).copy());
                     }
                     player.inventoryMenu.broadcastChanges();
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.containerMenu.broadcastChanges();
+                    }
                 }
                 break;
             }
@@ -695,7 +711,9 @@ public class Networking {
                 });
                 ServerPlayNetworking.registerGlobalReceiver(Networking.PosPacket.TYPE,(payload, context) -> {
                     context.server().execute(()->{
-                        Direction side = Direction.values()[payload.dir()];
+                        Direction[] dirs = Direction.values();
+                        if (payload.dir() < 0 || payload.dir() >= dirs.length) return;
+                        Direction side = dirs[payload.dir()];
                         Vec3 hit = new Vec3(payload.hit().x, payload.hit().y, payload.hit().z);
 
                         Networking.ReceivePosPacket(context.player(), side,payload.p1()!=null,payload.has_p2(),payload.p1(),payload.p2(),hit,payload.seed());
@@ -758,7 +776,11 @@ public class Networking {
                 double hit_y = buf.readDouble();
                 double hit_z = buf.readDouble();
                 Vec3 hit = new Vec3(hit_x, hit_y, hit_z);
-                Direction side = Direction.values()[d];
+                Direction[] dirs = Direction.values();
+                if (d < 0 || d >= dirs.length) {
+                    return;
+                }
+                Direction side = dirs[d];
                 long seed = buf.readLong();
 
                 if (!has_p1) {
@@ -801,7 +823,9 @@ public class Networking {
             });
             registrar.playToServer(Networking.PosPacket.TYPE, Networking.PosPacket.STREAM_CODEC, (payload, context) -> {
                 context.enqueueWork(()->{
-                    Direction side = Direction.values()[payload.dir()];
+                    Direction[] dirs = Direction.values();
+                    if (payload.dir() < 0 || payload.dir() >= dirs.length) return;
+                    Direction side = dirs[payload.dir()];
                     Vec3 hit = new Vec3(payload.hit().x, payload.hit().y, payload.hit().z);
                     Networking.ReceivePosPacket((net.minecraft.server.level.ServerPlayer)context.player(), side,payload.p1()!=null,payload.has_p2(),payload.p1(),payload.p2(),hit,payload.seed());
                 });
@@ -924,7 +948,9 @@ public class Networking {
                         double hit_y = buf.readDouble();
                         double hit_z = buf.readDouble();
                         Vec3 hit = new Vec3(hit_x, hit_y, hit_z);
-                        Direction side = Direction.values()[d];
+                        Direction[] dirs = Direction.values();
+                        if (d < 0 || d >= dirs.length) return;
+                        Direction side = dirs[d];
                         long seed = buf.readLong();
                         Networking.ReceivePosPacket(player, side, has_p1, has_p2, p1, p2, hit, seed);
                     } else if (pid.equals(Networking.KB_PACKET.id())) {

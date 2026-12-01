@@ -2,6 +2,7 @@ package net.nicguzzo.wands.wand.modes;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.CopyBuffer;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandMode;
@@ -47,8 +48,13 @@ public class PasteMode extends WandMode {
 
             // Completed positions should not take up slots in the next paste batch.
             if (wand.level != null) {
+                if (!WandUtils.isChunkLoaded(wand.level, px, pz)) {
+                    wand.unloadedChunkDenied = true;
+                    continue;
+                }
                 checkPos.set(px, py, pz);
                 BlockState existing = wand.level.getBlockState(checkPos);
+                if (wand.skipsEmptyPasteTarget(existing)) continue;
                 if (wand.destroy) {
                     // Removing a waterlogged block can leave its fluid behind.
                     if (existing.isAir() || existing == existing.getFluidState().createLegacyBlock()) {

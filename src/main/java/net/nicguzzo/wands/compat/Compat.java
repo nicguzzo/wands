@@ -651,6 +651,17 @@ public class Compat {
         if (block == null || block == Blocks.AIR) return "";
         return BuiltInRegistries.BLOCK.getKey(block).toString();
     }
+    static public net.minecraft.world.item.Item getItemById(String idStr) {
+        if (idStr == null || idStr.isEmpty()) return net.minecraft.world.item.Items.AIR;
+        RcId rcid = RcId.tryParse(idStr);
+        if (rcid == null || rcid.id() == null) return net.minecraft.world.item.Items.AIR;
+        //? if >= 1.21.11 {
+        return BuiltInRegistries.ITEM.get(rcid.id()).map(ref -> ref.value()).orElse(net.minecraft.world.item.Items.AIR);
+        //? } else {
+        /*net.minecraft.world.item.Item item = BuiltInRegistries.ITEM.get(rcid.id());
+        return item != null ? item : net.minecraft.world.item.Items.AIR;
+        *///? }
+    }
     static public CompoundTag writeBlockState(BlockState state) {
         if (state == null) return new CompoundTag();
         return NbtUtils.writeBlockState(state);

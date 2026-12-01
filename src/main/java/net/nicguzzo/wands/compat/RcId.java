@@ -66,4 +66,17 @@ public class RcId{
             return id;
         }
     *///?}
+
+    public String getPath() {
+        return id != null ? id.getPath() : "";
+    }
+
+    public String getNamespace() {
+        return id != null ? id.getNamespace() : "";
+    }
+
+    @Override
+    public String toString() {
+        return id != null ? id.toString() : "";
+    }
 }

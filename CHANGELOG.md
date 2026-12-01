@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.3.1
+
+### New features
+- **In-game Handbook** — added a built-in illustrated handbook with animated guides for all wand modes, actions & states, items & crafting recipes, controls, and config tips, with full-text search (`Ctrl+F`), accessible from the Wand Settings menu, per-mode help button, or the configurable Open Handbook keybind
+
+### Bug fixes
+- Fixed a server hang (`ServerHangWatchdog`) in Copy mode caused by 32-bit volume overflow and synchronous loading of unloaded chunks (such as when copying across distant coordinates or mod sublevels like Sable), and hardened all wand modes, packet handlers, and claim checks to skip unloaded chunks
+- Fixed client wand preview and cached state not resetting when switching levels or dimensions
+- Fixed translucent block and fluid previews rendering with a doubled view matrix when mods such as Sable/Veil register `RenderType.translucentMovingBlock()` as a fixed buffer
+- Fixed Copy mode preview ticks clearing the client's active blueprint selection while P1/P2 remained set (which caused Paste mode preview to show original copied blocks instead of blueprint replacements), and fixed blueprint/player data syncing on container updates and player respawn
+- Fixed Mekanism Atomic Disassembler and Meka-Tool support for Survival mining and replacement — checks per-block energy cost (including Meka-Tool Silk Touch) and charges once per edited block, falls back to other selected tools when low on charge, and notifies the player when a powered tool needs recharging (#162)
+- Fixed Paste mode with the Replace action filling empty air cells when **Target air** is disabled (#162)
+- Fixed Minecraft 1.20.1 Forge CI compilation for placement contexts and blueprint replacement slots (#162)
+
 ## 3.3
 
 ### New features

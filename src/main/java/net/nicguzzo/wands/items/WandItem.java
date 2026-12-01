@@ -420,6 +420,8 @@ public class WandItem extends Item {
                 }
             }
         }
+
+        addLine.accept(Compat.translatable("tooltip.wands.handbook_hint", WandsMod.getMenuKeyName()).withStyle(ChatFormatting.DARK_GRAY));
     }
 
 //? if >= 1.21.11 {

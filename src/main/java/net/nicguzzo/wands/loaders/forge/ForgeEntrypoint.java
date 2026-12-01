@@ -181,6 +181,7 @@ public class ForgeEntrypoint {
         WandsMod.has_flan = ModList.get().isLoaded("flan");
         WandsMod.has_yawp = ModList.get().isLoaded("yawp");
         WandsMod.has_cadmus = ModList.get().isLoaded("cadmus");
+        WandsMod.has_mekanism = ModList.get().isLoaded("mekanism");
         WandsMod.log("Has flan!! " + WandsMod.has_flan, true);
     }
 

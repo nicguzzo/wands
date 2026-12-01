@@ -46,6 +46,7 @@ import net.nicguzzo.wands.items.WandItem;
 import net.nicguzzo.wands.menues.MagicBagMenu;
 import net.nicguzzo.wands.menues.MagicBagMenuData;
 import net.nicguzzo.wands.networking.Networking;
+import net.nicguzzo.wands.utils.WandUtils;
 
 public class WandGameTests implements FabricGameTest {
     private static final BlockState DOUBLE_SLAB = Blocks.STONE_SLAB.defaultBlockState()
@@ -979,6 +980,128 @@ public class WandGameTests implements FabricGameTest {
             test.assertTrue(player.getInventory().getItem(2).getCount() == 2,
                     "Expected 2 glow lichen left, got " + player.getInventory().getItem(2).getCount());
         }
+
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void copyRejectsOverflowAndUnloadedSelectionsWithoutLoadingChunks(GameTestHelper test) {
+        test.assertFalse(WandUtils.withinVolumeLimit(5000, 86, 5000, 8192),
+                "5001 * 87 * 5001 overflows 32-bit int and must be rejected");
+        test.assertFalse(WandUtils.withinVolumeLimit(16_000_000, 6, 16_000_000, 8192),
+                "Extreme cross-plot span must be rejected");
+        test.assertFalse(WandUtils.withinVolumeLimit(Integer.MAX_VALUE, 1, 1, 8192),
+                "Max-int span must be rejected");
+        test.assertTrue(WandUtils.withinVolumeLimit(15, 31, 15, 8192),
+                "Exact max volume (16 * 32 * 16 = 8192) should be allowed");
+        test.assertFalse(WandUtils.withinVolumeLimit(15, 31, 16, 8192),
+                "Volume exceeding max by one slice should be rejected");
+
+        var player = player(test, GameType.CREATIVE);
+        if (PlayerWand.get(player) == null) {
+            PlayerWand.add_player(player);
+        }
+        var stack = player.getMainHandItem();
+        var level = test.getLevel();
+        var origin = test.absolutePos(target);
+        test.setBlock(target, Blocks.GOLD_BLOCK);
+        WandProps.switchMode(stack, WandProps.Mode.COPY);
+
+        // 1. Seed a valid 1-block copy buffer first.
+        Networking.ReceivePosPacket(player, Direction.UP, true, true, origin, origin, Vec3.atCenterOf(origin), 0);
+        var wand = PlayerWand.get(player);
+        test.assertTrue(wand.copy_paste_buffer.size() == 1
+                        && wand.copy_paste_buffer.get(0).state.is(Blocks.GOLD_BLOCK),
+                "Initial valid copy should capture the gold block");
+
+        // 2. Volume that overflows 32-bit signed int to negative (5001 * 87 * 5001 < 0 in int32).
+        var overflowEnd = origin.offset(5000, 86, 5000);
+        var overflowMid = origin.offset(2500, 0, 2500);
+        test.assertFalse(WandUtils.isChunkLoaded(level, overflowEnd), "Precondition: far chunk must start unloaded");
+        test.assertFalse(WandUtils.isChunkLoaded(level, overflowMid), "Precondition: midpoint chunk must start unloaded");
+        wand.setP1(origin);
+        wand.setP2(overflowEnd);
+        wand.do_or_preview(player, level, level.getBlockState(origin), origin, Direction.UP,
+                Vec3.atCenterOf(origin), stack, (WandItem) stack.getItem(), false);
+        test.assertFalse(WandUtils.isChunkLoaded(level, overflowEnd), "Overflow copy must not load far chunk");
+        test.assertFalse(WandUtils.isChunkLoaded(level, overflowMid), "Overflow copy must not load midpoint chunk");
+        test.assertTrue(wand.copy_paste_buffer.size() == 1
+                        && wand.copy_paste_buffer.get(0).state.is(Blocks.GOLD_BLOCK),
+                "Rejected overflow copy must preserve existing copy buffer");
+
+        // 3. Non-overflowing thin strip (volume 1001 <= 8192) spanning unloaded chunks.
+        var stripEnd = origin.offset(1000, 0, 0);
+        var stripMid = origin.offset(500, 0, 0);
+        test.assertFalse(WandUtils.isChunkLoaded(level, stripEnd), "Precondition: strip end chunk must start unloaded");
+        test.assertFalse(WandUtils.isChunkLoaded(level, stripMid), "Precondition: strip mid chunk must start unloaded");
+        wand.setP1(origin);
+        wand.setP2(stripEnd);
+        wand.do_or_preview(player, level, level.getBlockState(origin), origin, Direction.UP,
+                Vec3.atCenterOf(origin), stack, (WandItem) stack.getItem(), false);
+        test.assertTrue(wand.unloadedChunkDenied, "Copy into unloaded chunks should flag unloadedChunkDenied");
+        test.assertFalse(WandUtils.isChunkLoaded(level, stripEnd), "Thin strip copy must not load end chunk");
+        test.assertFalse(WandUtils.isChunkLoaded(level, stripMid), "Thin strip copy must not load mid chunk");
+        test.assertTrue(wand.copy_paste_buffer.size() == 1
+                        && wand.copy_paste_buffer.get(0).state.is(Blocks.GOLD_BLOCK),
+                "Rejected unloaded copy must preserve existing copy buffer");
+
+        // 4. Packet with unloaded P2 must also be rejected without loading chunks.
+        Networking.ReceivePosPacket(player, Direction.UP, true, true, origin, stripEnd, Vec3.atCenterOf(origin), 0);
+        test.assertFalse(WandUtils.isChunkLoaded(level, stripEnd), "ReceivePosPacket must not load unloaded P2");
+        test.assertFalse(WandUtils.isChunkLoaded(level, stripMid), "ReceivePosPacket must not load intermediate chunks");
+
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void geometryModesRejectOversizedAndUnloadedSelectionsWithoutLoadingChunks(GameTestHelper test) {
+        var player = player(test, GameType.CREATIVE);
+        if (PlayerWand.get(player) == null) {
+            PlayerWand.add_player(player);
+        }
+        var stack = player.getMainHandItem();
+        var level = test.getLevel();
+        var origin = test.absolutePos(target);
+        test.setBlock(target, Blocks.STONE);
+
+        // Unloaded P1 in ReceivePosPacket must not load that chunk.
+        var farP1 = origin.offset(1200, 0, 1200);
+        test.assertFalse(WandUtils.isChunkLoaded(level, farP1), "Precondition: farP1 must start unloaded");
+        WandProps.switchMode(stack, WandProps.Mode.FILL);
+        WandProps.setAction(stack, WandProps.Action.DESTROY);
+        Networking.ReceivePosPacket(player, Direction.UP, true, true, farP1, farP1, Vec3.atCenterOf(farP1), 0);
+        test.assertFalse(WandUtils.isChunkLoaded(level, farP1), "ReceivePosPacket must not load unloaded P1");
+
+        // Oversized cross-plot spans (e.g. Sable sublevel distance) must return immediately without loading or modifying blocks.
+        var extremeEnd = origin.offset(16_000_000, 6, 16_000_000);
+        var midChunk = origin.offset(800, 0, 800);
+        var wand = PlayerWand.get(player);
+        for (WandProps.Mode mode : List.of(WandProps.Mode.FILL, WandProps.Mode.LINE, WandProps.Mode.CIRCLE, WandProps.Mode.SPHERE)) {
+            WandProps.switchMode(stack, mode);
+            WandProps.setAction(stack, WandProps.Action.DESTROY);
+            wand.prevMode = mode;
+            wand.setP1(origin);
+            wand.setP2(extremeEnd);
+            wand.do_or_preview(player, level, level.getBlockState(origin), origin, Direction.UP,
+                    Vec3.atCenterOf(origin), stack, (WandItem) stack.getItem(), false);
+            test.assertTrue(wand.limit_reached, mode + " should reject extreme span with limit_reached");
+            test.assertBlockPresent(Blocks.STONE, target);
+            test.assertFalse(WandUtils.isChunkLoaded(level, extremeEnd), mode + " must not load extreme endpoint chunk");
+            test.assertFalse(WandUtils.isChunkLoaded(level, midChunk), mode + " must not load intermediate chunk");
+        }
+
+        // Fill across unloaded chunks within axis limit must also abort without destroying blocks at origin.
+        var unloadedFillEnd = origin.offset(1000, 0, 1000);
+        WandProps.switchMode(stack, WandProps.Mode.FILL);
+        WandProps.setAction(stack, WandProps.Action.DESTROY);
+        wand.prevMode = WandProps.Mode.FILL;
+        wand.setP1(origin);
+        wand.setP2(unloadedFillEnd);
+        wand.do_or_preview(player, level, level.getBlockState(origin), origin, Direction.UP,
+                Vec3.atCenterOf(origin), stack, (WandItem) stack.getItem(), false);
+        test.assertTrue(wand.unloadedChunkDenied, "Fill across unloaded chunks should flag unloadedChunkDenied");
+        test.assertBlockPresent(Blocks.STONE, target);
+        test.assertFalse(WandUtils.isChunkLoaded(level, unloadedFillEnd), "Fill must not load unloaded endpoint chunk");
 
         test.succeed();
     }
