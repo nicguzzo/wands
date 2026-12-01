@@ -652,10 +652,11 @@ public class Wand {
             }
             if (!creative && (mode == Mode.BLAST || (materialAction && !has_water_bucket && !has_empty_bucket))) {
                 inventory.accountMaterials(this, false);
+                if (materialAction && !has_bucket) inventory.countNetworkMaterials(this);
                 block_accounting.forEach((item, count) -> {
-                    if (count.needed > count.in_player) {
+                    if (count.needed > count.available()) {
                         Compat.displayClientMessage(player, Compat.translatable("wands.message.material_shortage",
-                                Compat.translatable(item.getDescriptionId()), count.in_player, count.needed)
+                                Compat.translatable(item.getDescriptionId()), count.available(), count.needed)
                                 .withStyle(ChatFormatting.RED), false);
                     }
                 });
@@ -699,8 +700,8 @@ public class Wand {
                         boolean needsMaterials = !destroy && !use && !creative && !has_empty_bucket && !has_water_bucket;
                         if (destroy || use || creative || has_empty_bucket ||
                                 (has_water_bucket && inventory.n_water_buckets_in_inventory > 0) ||
-                                (pa != null && pa.placed < pa.in_player)) {
-                            if (place_block(tmp_pos, block_buffer.state[a], needsMaterials ? pa : null)) {
+                                (pa != null && pa.placed < pa.available())) {
+                            if (place_block(tmp_pos, block_buffer.state[a], item, needsMaterials ? pa : null)) {
                                 placed++;
                             }
                         }
@@ -1247,7 +1248,7 @@ public class Wand {
         *///?}
     }
 
-    boolean place_block(BlockPos block_pos, BlockState state, BlockAccounting pa) {
+    boolean place_block(BlockPos block_pos, BlockState state, Item material, BlockAccounting pa) {
         boolean placed = false;
         if (state == null) {
             //log("state is null");
@@ -1271,6 +1272,7 @@ public class Wand {
         boolean needs_replace = (replace_mode == 2) && !st.isAir() && !replace_fluid(st);
         boolean breaksExisting = destroy || ((replace || needs_replace) && !st.isAir());
         int cost = 0;
+        int networkCost = 0;
         if (!destroy && !use) {
             if (!has_bucket) {
                 state = resolvePlacementState(block_pos, state);
@@ -1278,7 +1280,8 @@ public class Wand {
             }
             if (pa != null) {
                 cost = placementCost(st, state, breaksExisting);
-                if (cost > pa.in_player - pa.placed) return false;
+                if (cost > pa.available() - pa.placed) return false;
+                networkCost = (int) Math.max(0, cost - (pa.in_player - pa.placed));
             }
         }
         ClaimDispatch.Action action = ClaimDispatch.Action.PLACE;
@@ -1467,14 +1470,19 @@ public class Wand {
             placed = destroyBlock(block_pos, dropLoot);
         } else if (!use) {
             if (!state.canSurvive(level, block_pos)) return false;
-            placed = breaksExisting ? changeMinedBlock(block_pos, state, dropLoot)
-                    : level.setBlockAndUpdate(block_pos, state);
+            if (networkCost > 0 && !inventory.reserveNetworkMaterial(this, material, pa, networkCost)) return false;
+            try {
+                placed = breaksExisting ? changeMinedBlock(block_pos, state, dropLoot)
+                        : level.setBlockAndUpdate(block_pos, state);
+            } finally {
+                if (!placed && networkCost > 0) inventory.returnNetworkMaterial(this, material, pa, networkCost);
+            }
             if (placed) {
+                if (pa != null) pa.placed += cost - networkCost;
                 state.getBlock().setPlacedBy(level, block_pos, state, player, state.getBlock().asItem().getDefaultInstance());
             }
         }
         if (placed) {
-            if (pa != null) pa.placed += cost;
             if ((destroy || replace || needs_replace) && digger_item != null && !_tool_would_break) {
                 hurt_tool(digger_item, digger_item_slot);
             }

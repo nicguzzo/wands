@@ -47,6 +47,7 @@ if (modstitch.isModDevGradleLegacy) {
 repositories {
     maven("https://api.modrinth.com/maven") {
         content {
+            includeModule("maven.modrinth", "ae2")
             includeModule("maven.modrinth", "yawp")
             includeModule("maven.modrinth", "factions")
             includeModule("maven.modrinth", "odyssey-claims")
@@ -116,7 +117,7 @@ dependencies {
     val flan=property("flan")
     val ftbChunks=property("ftb_chunks")
     val ftbLibrary=property("ftb_library")
-    for (provider in listOf("yawp", "cadmus", "factions")) {
+    for (provider in listOf("yawp", "cadmus", "factions", "ae2")) {
         prop(provider) { dependency ->
             modstitchModCompileOnly(dependency) { isTransitive = false }
         }
@@ -355,6 +356,7 @@ stonecutter {
         put("has_ftb_chunks", !("${property("ftb_chunks")}".isNullOrEmpty()) )
         put("has_flan",       !("${property("flan")}".isNullOrEmpty()) )
         put("has_goml",       !("${property("goml")}".isNullOrEmpty()) )
+        put("has_ae2", project.hasProperty("ae2"))
         put("has_yawp", project.hasProperty("yawp"))
         put("has_cadmus", project.hasProperty("cadmus"))
         put("has_factions", project.hasProperty("factions"))

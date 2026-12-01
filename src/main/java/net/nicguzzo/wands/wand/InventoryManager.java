@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.material.Fluids;
+import net.nicguzzo.wands.compat.Ae2Storage;
 import net.nicguzzo.wands.compat.Compat;
 import net.nicguzzo.wands.items.BlueprintItem;
 import net.nicguzzo.wands.items.MagicBagItem;
@@ -217,6 +218,43 @@ public class InventoryManager {
             int slot = i;
             visitStorage(wand, player_inv.getItem(slot), consume,
                     replacement -> player_inv.setItem(slot, replacement));
+        }
+    }
+
+    void countNetworkMaterials(Wand wand) {
+        wand.block_accounting.forEach((item, count) -> {
+            if (count.needed > count.in_player) {
+                int shortfall = (int) (count.needed - count.in_player);
+                count.in_network = Ae2Storage.available(wand.player, wand.wand_stack, item.getDefaultInstance(), shortfall);
+            }
+        });
+    }
+
+    boolean reserveNetworkMaterial(Wand wand, Item item, BlockAccounting count, int needed) {
+        int extracted = Ae2Storage.extract(wand.player, wand.wand_stack, item.getDefaultInstance(), needed);
+        if (extracted == needed) {
+            count.in_network -= extracted;
+            return true;
+        }
+
+        // Actual extraction can be smaller than a simulation shared with earlier placements.
+        count.in_network = 0;
+        returnNetworkMaterial(wand, item, count, extracted);
+        return false;
+    }
+
+    void returnNetworkMaterial(Wand wand, Item item, BlockAccounting count, int amount) {
+        if (amount == 0) return;
+        ItemStack material = item.getDefaultInstance();
+        int returned = Ae2Storage.insert(wand.player, wand.wand_stack, material, amount);
+        count.in_network += returned;
+        if (returned < amount) {
+            material.setCount(amount - returned);
+            //? if >=26.3 {
+            /*player_inv.placeItemBackInInventory(material, net.minecraft.util.Prediction.SERVER_ONLY);
+            *///? } else {
+            player_inv.placeItemBackInInventory(material);
+            //? }
         }
     }
 

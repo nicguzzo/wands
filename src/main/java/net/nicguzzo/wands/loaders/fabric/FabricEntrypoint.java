@@ -108,6 +108,7 @@ public class FabricEntrypoint implements ModInitializer {
         Item DIAMOND_WAND_ITEM = Registry.register(BuiltInRegistries.ITEM, WandsMod.diamond_wand_id.id(), WandItem.diamond_Wand());
         Item NETHERITE_WAND_ITEM = Registry.register(BuiltInRegistries.ITEM, WandsMod.netherite_wand_id.id(), WandItem.netherite_Wand());
         Item CREATIVE_WAND_ITEM = Registry.register(BuiltInRegistries.ITEM, WandsMod.creative_wand_id.id(), WandItem.creative_Wand());
+        net.nicguzzo.wands.compat.Ae2Storage.initialize(FabricLoader.getInstance().isModLoaded("ae2"));
         Item MAGIC_BAG_TIER1_ITEM = Registry.register(BuiltInRegistries.ITEM, WandsMod.magic_bag_1_id.id(), MagicBagItem.create_tier_1());
         Item MAGIC_BAG_TIER2_ITEM = Registry.register(BuiltInRegistries.ITEM, WandsMod.magic_bag_2_id.id(), MagicBagItem.create_tier_2());
         Item MAGIC_BAG_TIER3_ITEM = Registry.register(BuiltInRegistries.ITEM, WandsMod.magic_bag_3_id.id(), MagicBagItem.create_tier_3());

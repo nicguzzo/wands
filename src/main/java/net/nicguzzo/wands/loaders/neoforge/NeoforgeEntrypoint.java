@@ -170,6 +170,7 @@ public class NeoforgeEntrypoint {
     }
 
     public void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> net.nicguzzo.wands.compat.Ae2Storage.initialize(ModList.get().isLoaded("ae2")));
         WandsMod.has_opac = ModList.get().isLoaded("openpartiesandclaims");
         WandsMod.has_yawp = ModList.get().isLoaded("yawp");
         WandsMod.has_cadmus = ModList.get().isLoaded("cadmus");

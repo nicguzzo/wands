@@ -164,6 +164,7 @@ public class ForgeEntrypoint {
     }
 
     public void onCommonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> net.nicguzzo.wands.compat.Ae2Storage.initialize(ModList.get().isLoaded("ae2")));
         //? if < 1.20.5 {
         
         /^event.enqueueWork(() -> {
