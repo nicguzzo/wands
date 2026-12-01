@@ -293,7 +293,7 @@ public class InventoryManager {
         for (var withdrawal : withdrawals) {
             var material = item.getDefaultInstance();
             var balance = withdrawal.balance();
-            int returned = balance.source.transfer(material, withdrawal.amount(), MaterialSource.Operation.INSERT);
+            int returned = balance.source.restore(material, withdrawal.amount());
             balance.remaining += returned;
             count.in_external += returned;
             if (returned == withdrawal.amount()) continue;

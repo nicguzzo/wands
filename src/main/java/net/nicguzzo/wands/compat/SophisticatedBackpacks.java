@@ -25,6 +25,8 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.IInventoryPartHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.FilterLogic;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IInsertResponseUpgrade;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IOverflowResponseUpgrade;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.ArrayList;
@@ -101,10 +103,7 @@ public final class SophisticatedBackpacks {
 
             @Override
             public int transfer(ItemStack material, int limit, Operation operation) {
-                if (limit <= 0 || material.isEmpty() || slot.get() != backpack || backpack.isEmpty()
-                        || isLinked(backpack, linkedType)
-                        || !Objects.equals(contents, backpack.get(ModCoreDataComponents.STORAGE_UUID))) return 0;
-                if (material.getItem() instanceof BackpackItem) return 0;
+                if (!canTransfer(material, limit)) return 0;
 
                 var request = material.copyWithCount(limit);
                 if (contents == null) return transferIntoNewBackpack(request, operation);
@@ -119,6 +118,34 @@ public final class SophisticatedBackpacks {
                 };
             }
 
+            @Override
+            public int restore(ItemStack material, int limit) {
+                if (contents == null || !canTransfer(material, limit)) return 0;
+                var wrapper = BackpackWrapper.fromStack(backpack);
+                var upgrades = wrapper.getUpgradeHandler();
+                // These hooks can discard or redirect accepted items. Leave the refund in Wands' custody.
+                if (!upgrades.getWrappersThatImplement(IInsertResponseUpgrade.class).isEmpty()
+                        || !upgrades.getWrappersThatImplement(IOverflowResponseUpgrade.class).isEmpty()) {
+                    return 0;
+                }
+                var inventory = wrapper.getInventoryHandler();
+                var filtered = topLevelWithEffectiveFilters(wrapper, false);
+                var remainder = material.copyWithCount(limit);
+                for (int index = 0; index < inventory.getSlots() && !remainder.isEmpty(); index++) {
+                    if (inventory.getInventoryPartitioner().getPartBySlot(index).getClass()
+                            == IInventoryPartHandler.Default.class && filtered.isItemValid(index, remainder)) {
+                        remainder = inventory.insertItemOnlyToSlot(index, remainder, false);
+                    }
+                }
+                return limit - remainder.getCount();
+            }
+
+            private boolean canTransfer(ItemStack material, int limit) {
+                return limit > 0 && !material.isEmpty() && !(material.getItem() instanceof BackpackItem)
+                        && slot.get() == backpack && !backpack.isEmpty() && !isLinked(backpack, linkedType)
+                        && Objects.equals(contents, backpack.get(ModCoreDataComponents.STORAGE_UUID));
+            }
+
             private ITrackedContentsItemHandler openTopLevelStorage(IBackpackWrapper wrapper) {
                 var upgrades = wrapper.getUpgradeHandler();
                 if (upgrades.getWrappersThatImplementFromMainStorage(InceptionUpgradeWrapper.class).isEmpty()) {
@@ -128,13 +155,18 @@ public final class SophisticatedBackpacks {
 
                 // The Inception wrapper can expose nested bags. Apply the provider's filters
                 // to the primary handler so a nested inventory is never another source.
+                return topLevelWithEffectiveFilters(wrapper, true);
+            }
+
+            private static ITrackedContentsItemHandler topLevelWithEffectiveFilters(IBackpackWrapper wrapper, boolean includeOutput) {
                 var input = new ArrayList<FilterLogic>();
                 var output = new ArrayList<FilterLogic>();
-                for (var filter : upgrades.getWrappersThatImplementFromMainStorage(IIOFilterUpgrade.class)) {
+                for (var filter : wrapper.getUpgradeHandler().getWrappersThatImplement(IIOFilterUpgrade.class)) {
                     filter.getInputFilter().ifPresent(input::add);
-                    filter.getOutputFilter().ifPresent(output::add);
+                    if (includeOutput) filter.getOutputFilter().ifPresent(output::add);
                 }
-                return new FilteredItemHandler.Modifiable(wrapper.getInventoryHandler(), input, output);
+                var inventory = wrapper.getInventoryHandler();
+                return input.isEmpty() && output.isEmpty() ? inventory : new FilteredItemHandler.Modifiable(inventory, input, output);
             }
 
             private static int countExtractable(ITrackedContentsItemHandler storage, InventoryHandler inventory, ItemStack request) {

@@ -120,7 +120,9 @@ final class Ae2Wireless implements IGridLinkableHandler {
         var energy = grid.getEnergyService();
         var inventory = grid.getStorageService().getInventory();
         return (material, limit, operation) -> {
-            if (limit <= 0 || material.isEmpty() || !energy.isNetworkPowered()) return 0;
+            if (limit <= 0 || material.isEmpty() || player.getMainHandItem() != wand) return 0;
+            // A world edit can remove wireless coverage or change the grid during this action.
+            if (!target.equals(linkedPosition(wand)) || reachableGrid(player, target) != grid) return 0;
             var key = AEItemKey.of(material);
             return (int) switch (operation) {
                 case SIMULATE_EXTRACT -> StorageHelper.poweredExtraction(energy, inventory, key, limit, source, Actionable.SIMULATE);
