@@ -287,6 +287,77 @@ public class BlueprintGameTests implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void survivalPasteReplaceSkipsAirAndReplacesSolidTarget(GameTestHelper test) {
+        BlockPos origin = new BlockPos(2, 2, 2);
+        ServerPlayer player = prepareSurvivalPasteWithAirAndStone(test, origin, true);
+        ItemStack pickaxe = player.getInventory().getItem(1);
+
+        paste(test, player, origin, WandProps.Action.REPLACE);
+
+        test.assertBlockPresent(Blocks.AIR, origin);
+        test.assertBlockPresent(Blocks.OAK_PLANKS, origin.east());
+        test.assertTrue(player.getInventory().countItem(Items.OAK_PLANKS) == 2,
+                "Paste + Replace must consume one plank for the solid target only");
+        test.assertTrue(pickaxe.getDamageValue() == 1, "Only the solid target should cost pickaxe durability");
+        test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "Only the solid target should cost wand durability");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void survivalPastePlaceFillsAirAndLeavesSolidTarget(GameTestHelper test) {
+        BlockPos origin = new BlockPos(2, 2, 2);
+        ServerPlayer player = prepareSurvivalPasteWithAirAndStone(test, origin, true);
+        ItemStack pickaxe = player.getInventory().getItem(1);
+
+        paste(test, player, origin, WandProps.Action.PLACE);
+
+        test.assertBlockPresent(Blocks.OAK_PLANKS, origin);
+        test.assertBlockPresent(Blocks.STONE, origin.east());
+        test.assertTrue(player.getInventory().countItem(Items.OAK_PLANKS) == 2,
+                "Paste + Place must consume one plank for the air target only");
+        test.assertTrue(pickaxe.getDamageValue() == 0, "Filling air must keep the pickaxe undamaged");
+        test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "Only the air target should cost wand durability");
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void survivalPasteReplaceTargetsAirWhenEnabledWithoutTool(GameTestHelper test) {
+        BlockPos origin = new BlockPos(2, 2, 2);
+        ServerPlayer player = prepareSurvivalPasteWithAirAndStone(test, origin, false);
+        WandProps.setFlag(player.getMainHandItem(), WandProps.Flag.TARGET_AIR, true);
+
+        paste(test, player, origin, WandProps.Action.REPLACE);
+
+        test.assertBlockPresent(Blocks.OAK_PLANKS, origin);
+        test.assertBlockPresent(Blocks.STONE, origin.east());
+        test.assertTrue(player.getInventory().countItem(Items.OAK_PLANKS) == 2,
+                "Target air must consume one plank even when no mining tool is selected");
+        test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "Only the air target should cost wand durability");
+        test.succeed();
+    }
+
+    private ServerPlayer prepareSurvivalPasteWithAirAndStone(GameTestHelper test, BlockPos origin, boolean selectPickaxe) {
+        ServerPlayer player = player(test, GameType.SURVIVAL);
+        ItemStack blueprint = blank();
+        var plank = Blocks.OAK_PLANKS.defaultBlockState();
+        BlueprintItem.saveCopyBufferToBlueprint(blueprint, List.of(
+                new CopyBuffer(BlockPos.ZERO, plank), new CopyBuffer(new BlockPos(1, 0, 0), plank)));
+        if (selectPickaxe) {
+            player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_PICKAXE));
+            PlayerWand.get(player).player_data.putIntArray("Tools", new int[]{1});
+        }
+        player.getInventory().setItem(2, blueprint);
+        player.getInventory().setItem(3, new ItemStack(Items.OAK_PLANKS, 3));
+        player.giveExperiencePoints(20);
+        action(player, 3, BlueprintItem.getId(blueprint), "");
+        test.setBlock(origin.below(), Blocks.STONE);
+        test.setBlock(origin.east().below(), Blocks.STONE);
+        test.setBlock(origin, Blocks.AIR);
+        test.setBlock(origin.east(), Blocks.STONE);
+        return player;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void denseBlueprintPreservesOffsetsAcrossSignedPackingBoundaries(GameTestHelper test) {
         ItemStack blueprint = blank();
         List<CopyBuffer> dense = new ArrayList<>();

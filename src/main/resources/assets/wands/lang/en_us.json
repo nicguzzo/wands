@@ -328,6 +328,7 @@
   "wands.message.claimed_chunk": "Can't use wand on claimed chunk",
   "wands.message.incorrect_tool": "Incorrect tool",
   "wands.message.not_enough_xp": "Not enough XP",
+  "wands.message.tool_low_energy": "%s does not have enough energy to mine the next block. Recharge it to continue.",
   "wands.message.wand_damaged": "Wand damaged",
   "wands.message.inventory_full": "Inventory full",
   "wands.message.wand_cleared": "Wand cleared",

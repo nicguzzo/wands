@@ -49,6 +49,7 @@ public class PasteMode extends WandMode {
             if (wand.level != null) {
                 checkPos.set(px, py, pz);
                 BlockState existing = wand.level.getBlockState(checkPos);
+                if (wand.skipsEmptyPasteTarget(existing)) continue;
                 if (wand.destroy) {
                     // Removing a waterlogged block can leave its fluid behind.
                     if (existing.isAir() || existing == existing.getFluidState().createLegacyBlock()) {
