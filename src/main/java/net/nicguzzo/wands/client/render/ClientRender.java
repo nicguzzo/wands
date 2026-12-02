@@ -394,7 +394,7 @@ public class ClientRender {
         {
             mode_outline_color = destroy_col;
         }
-        if(wand.use &&(wand.has_hoe||wand.has_axe ||wand.has_shovel))
+        if(wand.use &&(wand.has_hoe||wand.has_axe ||wand.has_shovel ||wand.has_shear))
         {
             mode_outline_color = tool_use_col;
         }

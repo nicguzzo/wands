@@ -4,18 +4,24 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonSyntaxException;
 import me.shedaniel.math.Color;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.nicguzzo.wands.WandsMod;
+import net.nicguzzo.wands.compat.Compat;
 import net.nicguzzo.wands.compat.RcId;
 
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class WandsConfig {
     static public String configDir="";
@@ -29,12 +35,38 @@ public class WandsConfig {
     }
 
     public static class ExtraTool_def{
-        String item;
-        boolean can_break;
+        public String item;
+        public boolean can_break;
+
+        public ExtraTool_def() {}
+
+        public ExtraTool_def(String item, boolean can_break) {
+            this.item = item;
+            this.can_break = can_break;
+        }
     }
     public static class ExtraTool{
-        Item item;
-        boolean can_break;
+        public Item item;
+        public TagKey<Item> tag;
+        public boolean can_break;
+
+        public ExtraTool() {}
+
+        public ExtraTool(Item item, TagKey<Item> tag, boolean can_break) {
+            this.item = item;
+            this.tag = tag;
+            this.can_break = can_break;
+        }
+
+        public boolean matches(ItemStack stack) {
+            if (stack == null || stack.isEmpty()) {
+                return false;
+            }
+            if (item != null && stack.is(item)) {
+                return true;
+            }
+            return tag != null && stack.is(tag);
+        }
     }
 
     private static WandsConfig INSTANCE = null;
@@ -66,13 +98,14 @@ public class WandsConfig {
     public ExtraTool_def[] extra_shovels = {};
     public ExtraTool_def[] extra_hoes = {};
     public ExtraTool_def[] extra_shears = {};
-    //TODO: change to TAGS for extra tools?
-    //static public TagKey<Item> extra_pickaxes_tag;
-    static public List<ExtraTool> extra_pickaxes_list = new ArrayList<ExtraTool>();
-    static public List<ExtraTool> extra_axes_list = new ArrayList<ExtraTool>();
-    static public List<ExtraTool> extra_shovels_list = new ArrayList<ExtraTool>();
-    static public List<ExtraTool> extra_hoes_list = new ArrayList<ExtraTool>();
-    static public List<ExtraTool> extra_shears_list = new ArrayList<ExtraTool>();
+    public boolean enable_powered_tools = true;
+    public int powered_tool_energy_per_block = 400;
+    static public volatile boolean listsDirty = true;
+    static public List<ExtraTool> extra_pickaxes_list = new CopyOnWriteArrayList<>();
+    static public List<ExtraTool> extra_axes_list = new CopyOnWriteArrayList<>();
+    static public List<ExtraTool> extra_shovels_list = new CopyOnWriteArrayList<>();
+    static public List<ExtraTool> extra_hoes_list = new CopyOnWriteArrayList<>();
+    static public List<ExtraTool> extra_shears_list = new CopyOnWriteArrayList<>();
     static public int max_limit = 8192;
     public int max_limit___increment_this_if_your_machine_can_handle_it = max_limit;
     public float blocks_per_xp = def_blocks_per_xp;
@@ -158,14 +191,20 @@ public class WandsConfig {
     public String[] str_axe_allowed = default_axe_allowed;
     public String[] str_shovel_allowed = default_shovel_allowed;
     public String[] str_hoe_allowed = default_hoe_allowed;
-    public String[] str_shears_allowed = default_hoe_allowed;
+    public String[] str_shears_allowed = default_shears_allowed;
     public String[] str_denied = default_denied;
-    static public List<Block> pickaxe_allowed = new ArrayList<Block>();
-    static public List<Block> axe_allowed = new ArrayList<Block>();
-    static public List<Block> shovel_allowed = new ArrayList<Block>();
-    static public List<Block> hoe_allowed = new ArrayList<Block>();
-    static public List<Block> shears_allowed = new ArrayList<Block>();
-    static public List<Block> denied = new ArrayList<Block>();
+    static public List<Block> pickaxe_allowed = new CopyOnWriteArrayList<>();
+    static public List<Block> axe_allowed = new CopyOnWriteArrayList<>();
+    static public List<Block> shovel_allowed = new CopyOnWriteArrayList<>();
+    static public List<Block> hoe_allowed = new CopyOnWriteArrayList<>();
+    static public List<Block> shears_allowed = new CopyOnWriteArrayList<>();
+    static public List<Block> denied = new CopyOnWriteArrayList<>();
+    static public List<TagKey<Block>> pickaxe_allowed_tags = new CopyOnWriteArrayList<>();
+    static public List<TagKey<Block>> axe_allowed_tags = new CopyOnWriteArrayList<>();
+    static public List<TagKey<Block>> shovel_allowed_tags = new CopyOnWriteArrayList<>();
+    static public List<TagKey<Block>> hoe_allowed_tags = new CopyOnWriteArrayList<>();
+    static public List<TagKey<Block>> shears_allowed_tags = new CopyOnWriteArrayList<>();
+    static public List<TagKey<Block>> denied_tags = new CopyOnWriteArrayList<>();
     static public Color c_block_outline;
     static public Color c_bounding_box;
     static public Color c_destroy;
@@ -203,57 +242,68 @@ public class WandsConfig {
     }
 
     public void generate_allow_list(List<Block> out, String[] str) {
-        for (String id : str) {
-            RcId myid = RcId.tryParse(id);
+        generate_allow_list(out, null, str);
+    }
 
-            if (myid != null) {
-                //? if >= 1.21.11 {
-                //TODO: check this!!
-                BuiltInRegistries.ITEM.get(myid.id()).map(itemReference -> {
-                    Block blk = Block.byItem(itemReference.value());
-                    if (blk != null) {
-                        out.add(blk);
-                    }
-                    return null;
-                });
-                //? } else {
-                
-                /*Item item=BuiltInRegistries.ITEM.get(myid.id());
-                if(item!=null && item!= Items.AIR){
-                    Block blk=Block.byItem(item);
-                    if(blk!=null){
-                        out.add(blk);
-                    }
+    public void generate_allow_list(List<Block> outBlocks, List<TagKey<Block>> outTags, String[] str) {
+        outBlocks.clear();
+        if (outTags != null) {
+            outTags.clear();
+        }
+        if (str == null) {
+            return;
+        }
+        for (String raw : str) {
+            if (raw == null) {
+                continue;
+            }
+            String spec = raw.trim();
+            if (spec.isEmpty()) {
+                continue;
+            }
+            if (spec.startsWith("#") && outTags != null) {
+                RcId tagId = RcId.tryParse(spec.substring(1));
+                if (tagId != null && tagId.id() != null) {
+                    outTags.add(TagKey.create(Registries.BLOCK, tagId.id()));
                 }
-                
-                *///? }
+                continue;
+            }
+            Block blk = Compat.getBlockById(spec);
+            if (blk == Blocks.AIR) {
+                Item item = Compat.getItemById(spec);
+                if (item != null && item != Items.AIR) {
+                    blk = Block.byItem(item);
+                }
+            }
+            if (blk != null && blk != Blocks.AIR) {
+                outBlocks.add(blk);
             }
         }
     }
-    public void generate_extra_tool(List<ExtraTool> out, ExtraTool_def[] tools) {
 
+    public void generate_extra_tool(List<ExtraTool> out, ExtraTool_def[] tools) {
+        out.clear();
+        if (tools == null) {
+            return;
+        }
         for (ExtraTool_def tool : tools) {
-            RcId id = RcId.tryParse(tool.item);
-            if (id != null) {
-                //? if >= 1.21.11 {
-                BuiltInRegistries.ITEM.get(id.id()).map(itemReference -> {
-                    ExtraTool extra_tool=new ExtraTool();
-                    extra_tool.item=itemReference.value();
-                    extra_tool.can_break=tool.can_break;
-                    out.add(extra_tool);
-                    return null;
-                });
-                //? } else {
-                
-                /*Item item=BuiltInRegistries.ITEM.get(id.id());
-                if(item!=null && item!= Items.AIR){
-                    ExtraTool extra_tool=new ExtraTool();
-                    extra_tool.item=item;
-                    extra_tool.can_break=tool.can_break;
-                    out.add(extra_tool);
+            if (tool == null || tool.item == null) {
+                continue;
+            }
+            String spec = tool.item.trim();
+            if (spec.isEmpty()) {
+                continue;
+            }
+            if (spec.startsWith("#")) {
+                RcId tagId = RcId.tryParse(spec.substring(1));
+                if (tagId != null && tagId.id() != null) {
+                    out.add(new ExtraTool(null, TagKey.create(Registries.ITEM, tagId.id()), tool.can_break));
                 }
-                
-                *///? }
+            } else {
+                Item item = Compat.getItemById(spec);
+                if (item != null && item != Items.AIR) {
+                    out.add(new ExtraTool(item, null, tool.can_break));
+                }
             }
         }
     }
@@ -270,27 +320,101 @@ public class WandsConfig {
         c_block = parse_color(block_color);
     }
 
-    public void generate_lists() {
+    public synchronized void ensureListsGenerated() {
+        if (listsDirty) {
+            generate_lists();
+        }
+    }
 
+    public synchronized void generate_lists() {
         System.out.println("generating Extra tools lists");
-        generate_extra_tool(extra_pickaxes_list,extra_pickaxes);
-        generate_extra_tool(extra_axes_list,extra_axes);
-        generate_extra_tool(extra_shovels_list,extra_shovels);
-        generate_extra_tool(extra_hoes_list,extra_hoes);
-        generate_extra_tool(extra_shears_list,extra_shears);
+        generate_extra_tool(extra_pickaxes_list, extra_pickaxes);
+        generate_extra_tool(extra_axes_list, extra_axes);
+        generate_extra_tool(extra_shovels_list, extra_shovels);
+        generate_extra_tool(extra_hoes_list, extra_hoes);
+        generate_extra_tool(extra_shears_list, extra_shears);
 
         System.out.println("generating allow/deny lists");
-        generate_allow_list(pickaxe_allowed, str_pickaxe_allowed);
-        generate_allow_list(axe_allowed, str_axe_allowed);
-        generate_allow_list(shovel_allowed, str_shovel_allowed);
-        generate_allow_list(hoe_allowed, str_hoe_allowed);
-        generate_allow_list(shears_allowed, str_shears_allowed);
-        generate_allow_list(denied, str_denied);
-        System.out.println("denied " + denied.size());
+        generate_allow_list(pickaxe_allowed, pickaxe_allowed_tags, str_pickaxe_allowed);
+        generate_allow_list(axe_allowed, axe_allowed_tags, str_axe_allowed);
+        generate_allow_list(shovel_allowed, shovel_allowed_tags, str_shovel_allowed);
+        generate_allow_list(hoe_allowed, hoe_allowed_tags, str_hoe_allowed);
+        generate_allow_list(shears_allowed, shears_allowed_tags, str_shears_allowed);
+        generate_allow_list(denied, denied_tags, str_denied);
+        System.out.println("denied " + denied.size() + " tags " + denied_tags.size());
         for (Block b : denied) {
             System.out.println("denied " + b);
         }
         parse_colors();
+        listsDirty = false;
+    }
+
+    public static ExtraTool findExtraTool(List<ExtraTool> list, ItemStack stack) {
+        if (stack == null || stack.isEmpty() || list == null) {
+            return null;
+        }
+        if (WandsMod.config != null) {
+            WandsMod.config.ensureListsGenerated();
+        }
+        for (ExtraTool entry : list) {
+            if (entry != null && entry.matches(stack)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    public static boolean matchesExtraTool(List<ExtraTool> list, ItemStack stack) {
+        return findExtraTool(list, stack) != null;
+    }
+
+    /**
+     * Returns whether an item matched in any configured {@code extra_*} tool list is allowed to break
+     * completely, or {@code null} if the item is not matched by any {@code extra_*} entry.
+     */
+    public static Boolean canExtraToolBreak(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        if (WandsMod.config != null) {
+            WandsMod.config.ensureListsGenerated();
+        }
+        Boolean result = null;
+        for (List<ExtraTool> list : List.of(
+                extra_pickaxes_list, extra_axes_list, extra_shovels_list, extra_hoes_list, extra_shears_list)) {
+            ExtraTool match = findExtraTool(list, stack);
+            if (match != null) {
+                if (match.can_break) {
+                    return Boolean.TRUE;
+                }
+                result = Boolean.FALSE;
+            }
+        }
+        return result;
+    }
+
+    public static boolean isBlockAllowed(BlockState state, List<Block> blocks, List<TagKey<Block>> tags) {
+        if (state == null) {
+            return false;
+        }
+        if (WandsMod.config != null) {
+            WandsMod.config.ensureListsGenerated();
+        }
+        if (blocks != null && blocks.contains(state.getBlock())) {
+            return true;
+        }
+        if (tags != null) {
+            for (TagKey<Block> tag : tags) {
+                if (state.is(tag)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static boolean isDenied(BlockState state) {
+        return isBlockAllowed(state, denied, denied_tags);
     }
 
     //TODO: catch json errors
@@ -328,7 +452,10 @@ public class WandsConfig {
                 System.out.println("Failed to generate config file!");
             }
         }
-
+        listsDirty = true;
+        if (WandsMod.config != null) {
+            WandsMod.config = INSTANCE;
+        }
     }
 
     public static String save_color(Color c) {
@@ -349,11 +476,15 @@ public class WandsConfig {
         INSTANCE.line_color = save_color(c_line);
         INSTANCE.paste_bb_color = save_color(c_paste_bb);
         INSTANCE.block_color = save_color(c_block);
+        INSTANCE.generate_lists();
 
         try (FileWriter writer = new FileWriter(configFile)) {
             writer.write(new GsonBuilder().setPrettyPrinting().create().toJson(INSTANCE));
         } catch (IOException e2) {
             System.out.println("Failed to generate config file!");
+        }
+        if (WandsMod.config != null) {
+            WandsMod.config = INSTANCE;
         }
     }
 

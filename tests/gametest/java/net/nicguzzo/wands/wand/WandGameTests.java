@@ -17,8 +17,11 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.Tool;
+import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -41,6 +44,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.nicguzzo.wands.WandsMod;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.config.WandsConfig;
+import net.nicguzzo.wands.config.WandsConfig.ExtraTool_def;
 import net.nicguzzo.wands.items.MagicBagItem;
 import net.nicguzzo.wands.items.WandItem;
 import net.nicguzzo.wands.menues.MagicBagMenu;
@@ -1103,6 +1108,247 @@ public class WandGameTests implements FabricGameTest {
         test.assertBlockPresent(Blocks.STONE, target);
         test.assertFalse(WandUtils.isChunkLoaded(level, unloadedFillEnd), "Fill must not load unloaded endpoint chunk");
 
+        test.succeed();
+    }
+
+    private record ConfigSnapshot(
+            ExtraTool_def[] pickaxes,
+            ExtraTool_def[] axes,
+            ExtraTool_def[] shovels,
+            ExtraTool_def[] hoes,
+            ExtraTool_def[] shears,
+            String[] denied,
+            boolean allowDiamondBreak
+    ) {
+        static ConfigSnapshot capture(WandsConfig cfg) {
+            return new ConfigSnapshot(
+                    cfg.extra_pickaxes, cfg.extra_axes, cfg.extra_shovels, cfg.extra_hoes, cfg.extra_shears,
+                    cfg.str_denied, cfg.allow_diamond_tools_to_break);
+        }
+
+        void restore(WandsConfig cfg) {
+            cfg.extra_pickaxes = pickaxes;
+            cfg.extra_axes = axes;
+            cfg.extra_shovels = shovels;
+            cfg.extra_hoes = hoes;
+            cfg.extra_shears = shears;
+            cfg.str_denied = denied;
+            cfg.allow_diamond_tools_to_break = allowDiamondBreak;
+            cfg.generate_lists();
+        }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void extraToolsItemIdsTagsAndReloadDoNotDuplicate(GameTestHelper test) {
+        WandsConfig cfg = WandsMod.config;
+        ConfigSnapshot snapshot = ConfigSnapshot.capture(cfg);
+        try {
+            cfg.extra_pickaxes = new ExtraTool_def[]{
+                    new ExtraTool_def("minecraft:blaze_rod", false),
+                    new ExtraTool_def("#minecraft:swords", true)
+            };
+            cfg.extra_shears = new ExtraTool_def[]{
+                    new ExtraTool_def("minecraft:stick", false)
+            };
+            cfg.str_denied = new String[]{"#minecraft:wool"};
+            cfg.generate_lists();
+            cfg.generate_lists(); // Second rebuild must clear old entries cleanly
+
+            test.assertTrue(WandsConfig.extra_pickaxes_list.size() == 2,
+                    "Expected 2 extra_pickaxes entries after reload, got " + WandsConfig.extra_pickaxes_list.size());
+            test.assertTrue(WandsConfig.extra_shears_list.size() == 1,
+                    "Expected 1 extra_shears entry after reload, got " + WandsConfig.extra_shears_list.size());
+            test.assertTrue(WandsConfig.denied_tags.size() == 1,
+                    "Expected 1 denied block tag after reload, got " + WandsConfig.denied_tags.size());
+            test.assertFalse(new WandsConfig.ExtraTool(null, null, true).matches(ItemStack.EMPTY),
+                    "Empty ExtraTool should not match empty stack");
+            test.assertTrue(WandsConfig.canExtraToolBreak(null) == null,
+                    "Null stack should return null for canExtraToolBreak");
+            test.assertFalse(WandsConfig.matchesExtraTool(WandsConfig.extra_pickaxes_list, ItemStack.EMPTY),
+                    "Empty stack should not match extra_pickaxes_list");
+            test.assertFalse(WandsConfig.isDenied(null),
+                    "Null BlockState should not be denied");
+            test.assertTrue(WandsConfig.matchesExtraTool(WandsConfig.extra_pickaxes_list, new ItemStack(Items.BLAZE_ROD)),
+                    "Blaze rod should match extra_pickaxes by item ID");
+            test.assertTrue(WandsConfig.matchesExtraTool(WandsConfig.extra_pickaxes_list, new ItemStack(Items.IRON_SWORD)),
+                    "Iron sword should match extra_pickaxes via #minecraft:swords tag");
+
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            wand.drop_on_player = false;
+            player.getInventory().setItem(1, new ItemStack(Items.BLAZE_ROD));
+            player.getInventory().setItem(2, new ItemStack(Items.STICK));
+
+            // Blaze rod configured as extra_pickaxe mines stone, but does not mine dirt
+            BlockPos stoneStart = new BlockPos(1, 2, 1);
+            BlockPos stoneEnd = stoneStart.east();
+            test.setBlock(stoneStart, Blocks.STONE);
+            test.setBlock(stoneEnd, Blocks.STONE);
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, stoneStart, stoneEnd, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(stoneStart)), new int[]{1});
+            test.assertBlockPresent(Blocks.AIR, stoneStart);
+            test.assertBlockPresent(Blocks.AIR, stoneEnd);
+
+            BlockPos dirtPos = new BlockPos(1, 2, 3);
+            test.setBlock(dirtPos, Blocks.DIRT);
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, dirtPos, dirtPos, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(dirtPos)), new int[]{1});
+            test.assertBlockPresent(Blocks.DIRT, dirtPos);
+
+            // Stick configured as extra_shears destroys leaves, while #minecraft:wool tag denylist protects wool
+            BlockPos leavesPos = new BlockPos(3, 2, 1);
+            BlockPos woolPos = new BlockPos(4, 2, 1);
+            test.setBlock(leavesPos, Blocks.OAK_LEAVES);
+            test.setBlock(woolPos, Blocks.WHITE_WOOL);
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, leavesPos, woolPos, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(leavesPos)), new int[]{2});
+            test.assertBlockPresent(Blocks.AIR, leavesPos);
+            test.assertBlockPresent(Blocks.WHITE_WOOL, woolPos);
+        } finally {
+            snapshot.restore(cfg);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void extraToolCanBreakAndUnbreakableToolsWorkDownToZero(GameTestHelper test) {
+        WandsConfig cfg = WandsMod.config;
+        ConfigSnapshot snapshot = ConfigSnapshot.capture(cfg);
+        try {
+            cfg.allow_diamond_tools_to_break = false;
+
+            // 1. Unbreakable pickaxe with low remaining durability (3 <= TOOL_DAMAGE_STOP=5) must keep mining undamaged
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            wand.drop_on_player = false;
+            ItemStack unbreakablePick = new ItemStack(Items.DIAMOND_PICKAXE);
+            unbreakablePick.setDamageValue(unbreakablePick.getMaxDamage() - 3);
+            unbreakablePick.set(DataComponents.UNBREAKABLE, new Unbreakable(true));
+            player.getInventory().setItem(1, unbreakablePick);
+
+            BlockPos uStart = new BlockPos(1, 2, 1);
+            BlockPos uEnd = uStart.east(2);
+            for (int i = 0; i < 3; i++) {
+                test.setBlock(uStart.east(i), Blocks.STONE);
+            }
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, uStart, uEnd, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(uStart)), new int[]{1});
+            for (int i = 0; i < 3; i++) {
+                test.assertBlockPresent(Blocks.AIR, uStart.east(i));
+            }
+            test.assertTrue(player.getInventory().getItem(1).getDamageValue() == unbreakablePick.getMaxDamage() - 3,
+                    "Unbreakable tool must not take durability damage");
+
+            // 2. ExtraTool.can_break = false stops at <= 5 remaining durability; can_break = true allows breaking
+            cfg.extra_pickaxes = new ExtraTool_def[]{new ExtraTool_def("minecraft:diamond_pickaxe", false)};
+            cfg.generate_lists();
+
+            ItemStack fragilePick = new ItemStack(Items.DIAMOND_PICKAXE);
+            fragilePick.setDamageValue(fragilePick.getMaxDamage() - 2);
+            player.getInventory().setItem(1, fragilePick);
+
+            BlockPos bStart = new BlockPos(1, 2, 3);
+            BlockPos bEnd = bStart.east();
+            test.setBlock(bStart, Blocks.STONE);
+            test.setBlock(bEnd, Blocks.STONE);
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, bStart, bEnd, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(bStart)), new int[]{1});
+            test.assertBlockPresent(Blocks.STONE, bStart);
+            test.assertBlockPresent(Blocks.STONE, bEnd);
+
+            cfg.extra_pickaxes = new ExtraTool_def[]{new ExtraTool_def("minecraft:diamond_pickaxe", true)};
+            cfg.generate_lists();
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, bStart, bEnd, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(bStart)), new int[]{1});
+            test.assertBlockPresent(Blocks.AIR, bStart);
+            test.assertBlockPresent(Blocks.AIR, bEnd);
+            test.assertTrue(player.getInventory().getItem(1).isEmpty(),
+                    "Pickaxe with can_break=true and 2 durability should break after 2 stone blocks");
+        } finally {
+            snapshot.restore(cfg);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void multitoolAndCustomComponentToolsWorkInDestroyAndUseModes(GameTestHelper test) {
+        WandsConfig cfg = WandsMod.config;
+        ConfigSnapshot snapshot = ConfigSnapshot.capture(cfg);
+        try {
+            // 1. Arbitrary ItemStack carrying DataComponents.TOOL multi-rules mines stone, log, and dirt with 1 item
+            var player = player(test, GameType.SURVIVAL);
+            var wand = new Wand();
+            wand.drop_on_player = false;
+            ItemStack omniComponentTool = new ItemStack(Items.CLOCK);
+            omniComponentTool.set(DataComponents.TOOL, new Tool(List.of(
+                    Tool.Rule.minesAndDrops(BlockTags.MINEABLE_WITH_PICKAXE, 8.0f),
+                    Tool.Rule.minesAndDrops(BlockTags.MINEABLE_WITH_AXE, 8.0f),
+                    Tool.Rule.minesAndDrops(BlockTags.MINEABLE_WITH_SHOVEL, 8.0f)
+            ), 1.0f, 1));
+            player.getInventory().setItem(1, omniComponentTool);
+
+            BlockPos m1 = new BlockPos(1, 2, 1);
+            BlockPos m2 = new BlockPos(2, 2, 1);
+            BlockPos m3 = new BlockPos(3, 2, 1);
+            test.setBlock(m1, Blocks.STONE);
+            test.setBlock(m2, Blocks.OAK_LOG);
+            test.setBlock(m3, Blocks.DIRT);
+            for (BlockPos p : List.of(m1, m2, m3)) {
+                fillWithSide(test, player, wand, WandProps.Action.DESTROY, p, p, Direction.UP,
+                        Vec3.atCenterOf(test.absolutePos(p)), new int[]{1});
+                test.assertBlockPresent(Blocks.AIR, p);
+            }
+
+            // 2. Single item configured across multiple extra_* categories gains all capabilities and Use actions
+            cfg.extra_pickaxes = new ExtraTool_def[]{new ExtraTool_def("minecraft:netherite_hoe", false)};
+            cfg.extra_axes = new ExtraTool_def[]{new ExtraTool_def("minecraft:netherite_hoe", false)};
+            cfg.generate_lists();
+
+            player.getInventory().setItem(1, new ItemStack(Items.NETHERITE_HOE));
+            BlockPos mossPos = new BlockPos(1, 2, 3);
+            BlockPos glowPos = new BlockPos(2, 2, 3);
+            test.setBlock(mossPos, Blocks.MOSS_BLOCK);
+            test.setBlock(glowPos, Blocks.GLOWSTONE);
+
+            // Both hoe_allowed (moss_block) and pickaxe_allowed (glowstone) work with the same tool
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, mossPos, mossPos, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(mossPos)), new int[]{1});
+            test.assertBlockPresent(Blocks.AIR, mossPos);
+            fillWithSide(test, player, wand, WandProps.Action.DESTROY, glowPos, glowPos, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(glowPos)), new int[]{1});
+            test.assertBlockPresent(Blocks.AIR, glowPos);
+
+            test.assertTrue(wand.has_pickaxe && wand.has_axe && wand.has_hoe,
+                    "Multi-classified netherite_hoe should expose pickaxe, axe, and hoe capabilities");
+            test.assertTrue(wand.tools[1].toolTypes.containsAll(Set.of(
+                    ToolHelper.ToolType.PICKAXE, ToolHelper.ToolType.AXE, ToolHelper.ToolType.HOE)),
+                    "WandTool.toolTypes should retain all capabilities for slot 1");
+
+            // Use mode tills dirt even though has_axe is also true on the same tool
+            BlockPos dirt1 = new BlockPos(1, 2, 5);
+            BlockPos dirt2 = new BlockPos(2, 2, 5);
+            test.setBlock(dirt1, Blocks.DIRT);
+            test.setBlock(dirt2, Blocks.DIRT);
+            test.setBlock(dirt1.above(), Blocks.AIR);
+            test.setBlock(dirt2.above(), Blocks.AIR);
+            fillWithSide(test, player, wand, WandProps.Action.USE, dirt1, dirt2, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(dirt1)), new int[]{1});
+            test.assertBlockPresent(Blocks.FARMLAND, dirt1);
+            test.assertBlockPresent(Blocks.FARMLAND, dirt2);
+
+            // Use mode with axe+hoe+pickaxe (DIAMOND_AXE tagged in extra_hoes) strips logs too
+            BlockPos log1 = new BlockPos(4, 2, 5);
+            BlockPos log2 = new BlockPos(5, 2, 5);
+            test.setBlock(log1, Blocks.OAK_LOG);
+            test.setBlock(log2, Blocks.OAK_LOG);
+            player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_AXE));
+            fillWithSide(test, player, wand, WandProps.Action.USE, log1, log2, Direction.UP,
+                    Vec3.atCenterOf(test.absolutePos(log1)), new int[]{1});
+            test.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, log1);
+            test.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, log2);
+        } finally {
+            snapshot.restore(cfg);
+        }
         test.succeed();
     }
 }

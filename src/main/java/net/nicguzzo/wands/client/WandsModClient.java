@@ -51,6 +51,9 @@ public class WandsModClient {
     public static boolean has_opac = false;
     public static KeyMapping wand_menu_km;
     public static KeyMapping handbook_km;
+    //?if >= 26.3 {
+    /*private static boolean keyMappingsSanitized = false;
+    *///?}
     // Palette cycle pop animation: wait for server sync before applying popTime
     // Snapshots: [0-8] = hotbar, [9] = offhand
     private static boolean paletteCyclePending = false;
@@ -93,7 +96,7 @@ public class WandsModClient {
     static final public int wand_rotate = InputConstants.KEY_R;
     static final public int palette_mode_key = InputConstants.KEY_P;
     static final public int palette_menu_key = InputConstants.KEY_J;
-    static final public int wand_conf_key = -1;
+    static final public int wand_conf_key = InputConstants.UNKNOWN.getValue();
     static final public int wand_m_inc_key = InputConstants.KEY_RIGHT;
     static final public int wand_m_dec_key = InputConstants.KEY_LEFT;
     static final public int wand_n_inc_key = InputConstants.KEY_UP;
@@ -141,7 +144,11 @@ public class WandsModClient {
         keys.put(Compat.newKeyMapping(k + "pin", pin_key, tab), WandsMod.WandKeys.PIN);
         keys.put(Compat.newKeyMapping(k + "cycle_palette", cycle_palette_key, tab), WandsMod.WandKeys.CYCLE_PALETTE);
         keys.put(Compat.newKeyMapping(k + "blueprint", blueprint_key, tab), WandsMod.WandKeys.BLUEPRINT);
+        //?if < 26.3 {
         handbook_km = Compat.newKeyMapping(k + "handbook", -1, tab);
+        //?} else {
+        /*handbook_km = Compat.newKeyMapping(k + "handbook", InputConstants.UNKNOWN.getValue(), tab);
+        *///?}
         keys.put(handbook_km, WandsMod.WandKeys.HANDBOOK);
 
         keys.forEach((km, v) -> Compat.register_key((KeyMapping) km));
@@ -158,7 +165,36 @@ public class WandsModClient {
         ModeInstructionOverlay.render(gui);
     }
 
+    //?if >= 26.3 {
+    /*private static void sanitizeLegacyUnboundKeys(Minecraft client) {
+        boolean changed = false;
+        java.nio.ByteBuffer keyboardState = org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyboardState();
+        for (KeyMapping km : keys.keySet()) {
+            InputConstants.Key key = ((net.nicguzzo.wands.mixin.KeyMappingAccessor) km).wands_getKey();
+            if (key.getType() == InputConstants.Type.KEYBOARD) {
+                int code = key.getValue();
+                if (code < 0 || (keyboardState != null && code >= keyboardState.limit())) {
+                    km.setKey(InputConstants.UNKNOWN);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            KeyMapping.resetMapping();
+            if (client.options != null) {
+                client.options.save();
+            }
+        }
+    }
+    *///?}
+
     public static void client_tick(Minecraft client) {
+        //?if >= 26.3 {
+        /*if (!keyMappingsSanitized) {
+            keyMappingsSanitized = true;
+            sanitizeLegacyUnboundKeys(client);
+        }
+        *///?}
         if (client.player == null || client.level == null) {
             ClientRender.resetOnLevelChange(null);
             return;

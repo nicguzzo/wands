@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.3.2
+
+### New features
+- **AE2, Refined Storage, and Sophisticated Backpacks integrations** — link wands to Applied Energistics 2 ME wireless networks (1.20.1 Fabric/Forge, 1.21.1–26.3 NeoForge) or Refined Storage 2 wireless networks (1.21.1 NeoForge) to draw placement materials wirelessly, and pull or deposit materials with carried, chest-equipped, or Curios-slotted Sophisticated Backpacks (1.21.1 NeoForge), with refund preservation and disconnection notices (#163)
+- **Modded tool, multi-tool, and powered tool support** — unified tool classification via item tags (`#minecraft:*`, `#c:tools/*`, `#forge:tools/*`), Forge `ToolActions` / NeoForge `ItemAbilities`, `DataComponents.TOOL`, and generic Forge/NeoForge Energy (`FE`) tool mining (`enable_powered_tools` and `powered_tool_energy_per_block` config options) so paxels, AIOTs, multi-tools, and energy tools work across Destroy and Use modes
+- **Tag support in config lists** — `extra_*` tool lists, `*_allowed` block lists, and the `denied` block list now accept `#namespace:tag` entries alongside item and block IDs
+- **Mod-compat test environments** — added `--mod-compat` and `--instance` options to `makeTestEnv.sh` with mod-compatibility instance presets in `instances.json`
+
+### Bug fixes
+- Fixed a Minecraft 26.3 client crash (`IndexOutOfBoundsException` in `InputConstants.isKeyDown` / `KeyMapping.setAll`) when opening a world caused by initializing `key.wands.handbook` with `-1` instead of `InputConstants.UNKNOWN` (`0` under SDL3), automatically migrated legacy `key.keyboard.-1` bindings in `options.txt`, and guarded `Compat.getKeyCode` / `Compat.isKeyDown` against mouse button scancode collisions and out-of-bounds keyboard indices
+- Fixed `str_shears_allowed` defaulting to `default_hoe_allowed` instead of `default_shears_allowed`, added `has_shear` to Use-mode outline highlighting, enforced `extra_*` `can_break` and unbreakable tool durability checks accurately, and ensured config reloads refresh live tool and block lists
+
 ## 3.3.1
 
 ### New features

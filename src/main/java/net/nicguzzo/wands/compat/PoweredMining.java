@@ -25,6 +25,16 @@ public final class PoweredMining {
     }
 
     public static Check prepare(ItemStack stack, Level level, BlockPos pos, BlockState state, Player player) {
-        return MekanismMining.prepare(stack, level, pos.immutable(), state, player);
+        return prepare(stack, level, pos, state, player, -1, true);
+    }
+
+    public static Check prepare(ItemStack stack, Level level, BlockPos pos, BlockState state, Player player,
+            int slotIndex, boolean canDig) {
+        BlockPos immutablePos = pos.immutable();
+        Check mek = MekanismMining.prepare(stack, level, immutablePos, state, player);
+        if (mek.status() != Status.UNRECOGNIZED) {
+            return mek;
+        }
+        return EnergyMining.prepare(stack, level, immutablePos, state, player, slotIndex, canDig);
     }
 }

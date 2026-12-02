@@ -171,6 +171,18 @@ public class WandConfigScreen {
                     .setSaveConsumer(newValue -> conf.allow_netherite_tools_to_break = newValue)
                     .build());
 
+            general.addEntry(entryBuilder.startBooleanToggle(Compat.translatable("option.wands.enable_powered_tools"), conf.enable_powered_tools)
+                    .setDefaultValue(true)
+                    .setTooltip(Compat.translatable("option.wands.enable_powered_tools_tt"))
+                    .setSaveConsumer(newValue -> conf.enable_powered_tools = newValue)
+                    .build());
+            general.addEntry(entryBuilder.startIntField(Compat.translatable("option.wands.powered_tool_energy_per_block"), conf.powered_tool_energy_per_block)
+                    .setDefaultValue(400)
+                    .setMin(0)
+                    .setTooltip(Compat.translatable("option.wands.powered_tool_energy_per_block_tt"))
+                    .setSaveConsumer(newValue -> conf.powered_tool_energy_per_block = newValue)
+                    .build());
+
     //check_advancements
             general.addEntry(entryBuilder.startBooleanToggle(Compat.translatable("option.wands.check_advancements"), conf.check_advancements)
                     .setDefaultValue(false)

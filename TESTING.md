@@ -27,6 +27,12 @@ bash makeTestEnv.sh
 # Include optional compat mods (JEI, OPAC, Flan, GOML)
 bash makeTestEnv.sh --with-optional
 
+# Build/update only modded-tool compatibility instances (stored in test-env/mod_compat_instances/)
+bash makeTestEnv.sh --mod-compat
+
+# Build/update a single instance by name or substring
+bash makeTestEnv.sh --instance 1.21.1-NeoForge-ModCompat
+
 # Force re-download everything and clear Modrinth API cache
 bash makeTestEnv.sh --with-optional --force-update-deps
 ```
@@ -73,6 +79,19 @@ The guest player name defaults to "Guest" and can be changed in `test-env/test-e
 | 1.21.1-NeoForge  | 1.21.1     | NeoForge | JEI, OPAC, Flan, FTB Chunks               |
 | 1.21.11-Fabric   | 1.21.11    | Fabric   | JEI, OPAC, GOML                           |
 | 1.21.11-NeoForge | 1.21.11    | NeoForge | JEI, OPAC                                 |
+
+### Mod compatibility instances (`test-env/mod_compat_instances/`)
+
+These instances bundle third-party tool, paxel, energy, modular, hammer, and knife mods (and their required dependencies) for hands-on wand compatibility testing:
+
+| Instance                     | MC Version | Loader   | Key tool/tech mods |
+|------------------------------|------------|----------|--------------------|
+| `1.20.1-Fabric-ModCompat`    | 1.20.1     | Fabric   | Piercing Paxels, Spectrum, Tech Reborn, Modern Industrialization, IndRev, Botania, Powah, AE2, Just Hammers, Farmer's Delight |
+| `1.20.1-Forge-ModCompat`     | 1.20.1     | Forge    | Mekanism + Tools, Mystical Agriculture, Tinkers' Construct, Silent Gear, Tetra, Thermal Expansion/Innovation, Immersive Engineering, PneumaticCraft, Ender IO, Powah, Draconic Evolution, AE2, Botania, Forbidden & Arcanus, Simply Tools, Just Hammers, Farmer's Delight |
+| `1.21.1-Fabric-ModCompat`    | 1.21.1     | Fabric   | Tech Reborn, Oritech, Spectrum, Just Hammers, Farmer's Delight |
+| `1.21.1-NeoForge-ModCompat`  | 1.21.1     | NeoForge | Mekanism + Tools, Just Dire Things, Actually Additions, Silent Gear, Mystical Agriculture, Modern Industrialization, Oritech, PneumaticCraft, Powah, Industrial Foregoing, Ender IO, Immersive Engineering, AE2, Forbidden & Arcanus, Simply Tools, Just Hammers, Farmer's Delight |
+| `26.1.2-Fabric-ModCompat`    | 26.1.2     | Fabric   | Just Hammers, Farmer's Delight |
+| `26.1.2-NeoForge-ModCompat`  | 26.1.2     | NeoForge | Just Dire Things, AE2, Ender IO, Forbidden & Arcanus, Silent Gear, Simply Tools, Just Hammers |
 
 ---
 

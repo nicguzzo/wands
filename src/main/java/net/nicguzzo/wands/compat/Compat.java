@@ -714,7 +714,11 @@ public class Compat {
         *///? }
     }
     static public int getKeyCode(KeyMapping km) {
-        return ((net.nicguzzo.wands.mixin.KeyMappingAccessor) km).wands_getKey().getValue();
+        com.mojang.blaze3d.platform.InputConstants.Key key = ((net.nicguzzo.wands.mixin.KeyMappingAccessor) km).wands_getKey();
+        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) {
+            return -1;
+        }
+        return key.getValue();
     }
 //? if >= 1.21.11 {
     static public KeyMapping newKeyMapping(String name,int key,KeyMapping.Category tab) {
@@ -961,7 +965,8 @@ public class Compat {
         //?if < 26.3 {
         return org.lwjgl.glfw.GLFW.glfwGetKey(window, keyCode) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
         //?} else {
-        /*return com.mojang.blaze3d.platform.InputConstants.isKeyDown(keyCode);
+        /*java.nio.ByteBuffer state = org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyboardState();
+        return state != null && keyCode > 0 && keyCode < state.limit() && state.get(keyCode) != 0;
         *///?}
     }
 }

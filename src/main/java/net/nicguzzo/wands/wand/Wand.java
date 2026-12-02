@@ -5,7 +5,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 //?}
 //?if  >= 1.20.5 {
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.item.component.Tool;
 import net.minecraft.advancements.AdvancementHolder;
 //?}
 //?if  >= 1.21.11 {
@@ -33,7 +32,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -132,18 +130,10 @@ public class Wand {
     private boolean claimDenied;
     public boolean unloadedChunkDenied;
 
-    enum ToolType {
-        PICKAXE,
-        AXE,
-        SHOVEL,
-        HOE,
-        SHEAR
-    }
-
     static class WandTool {
         boolean empty = true;
         ItemStack tool = null;
-        ToolType tooltype = null;
+        EnumSet<ToolHelper.ToolType> toolTypes = EnumSet.noneOf(ToolHelper.ToolType.class);
     }
     //ItemStack[] tools = new ItemStack[9 + 27];
     WandTool[] tools = new WandTool[9 + 27];
@@ -376,7 +366,6 @@ public class Wand {
     public boolean prnt = false;
     public int limit = WandsConfig.max_limit;
     public boolean slab_stair_bottom = true;
-    static boolean once = true;
 
     WandMode[] modes = null;
 
@@ -509,9 +498,8 @@ public class Wand {
             return;
         }
 
-        if (once) {
-            once = false;
-            WandsMod.config.generate_lists();
+        if (WandsMod.config != null) {
+            WandsMod.config.ensureListsGenerated();
         }
         boolean is_copy_paste = mode == Mode.COPY || mode == Mode.PASTE;
 
@@ -521,9 +509,11 @@ public class Wand {
         offhand_block = null;
         offhand = player.getOffhandItem();
         has_offhand = false;
+        has_pickaxe = false;
         has_hoe = false;
         has_shovel = false;
         has_axe = false;
+        has_shear = false;
         update_tools();
         if (offhand != null && WandUtils.is_shulker(offhand)) {
             offhand = null;
@@ -1267,6 +1257,9 @@ public class Wand {
     }
 
     void hurt_tool(ItemStack stack, int tool_slot) {
+        if (stack == null || stack.isEmpty() || !stack.isDamageableItem()) {
+            return;
+        }
         //?if >= 1.21 {
             stack.hurtAndBreak(1, player, EquipmentSlot.OFFHAND);
         //?}else{
@@ -1301,7 +1294,7 @@ public class Wand {
                 addingSnow = true;
             }
         }
-        if (WandsConfig.denied.contains(blk)) {
+        if (WandsConfig.isDenied(state)) {
             //WandsMod.log("block ("+blk+") is in the denied list",true);
             return false;
         }
@@ -1332,7 +1325,7 @@ public class Wand {
             return false;
         }
         Block actual_blk = st.getBlock();
-        if (WandsConfig.denied.contains(actual_blk)) {
+        if (WandsConfig.isDenied(st)) {
             //WandsMod.log("actual block ("+actual_blk+") is in the denied list",true);
             return false;
         }
@@ -1463,7 +1456,7 @@ public class Wand {
             if (interaction_result.consumesAction()) {
                 recordUndo(block_pos, before);
                 // Vanilla useOn() excludes the acting player from sounds/particles, so send them directly
-                if (has_axe || (creative && WandUtils.can_axe_use(originalState))) {
+                if ((has_axe || creative) && WandUtils.can_axe_use(originalState)) {
                     if (HoneycombItem.WAX_OFF_BY_BLOCK.get().containsKey(originalState.getBlock())) {
                         ((ServerPlayer) player).connection.send(new ClientboundLevelEventPacket(3004, block_pos, 0, false));
                         send_sound = Sounds.AXE_WAX_OFF.ordinal();
@@ -1533,6 +1526,9 @@ public class Wand {
             if (breaksExisting && digger_item != null && !_tool_would_break) {
                 if (poweredMining != null) {
                     poweredMining.run();
+                    if (digger_item_slot >= 0 && digger_item_slot < tools.length && player != null) {
+                        tools[digger_item_slot].tool = player.getInventory().getItem(digger_item_slot);
+                    }
                 } else {
                     hurt_tool(digger_item, digger_item_slot);
                 }
@@ -1705,6 +1701,9 @@ public class Wand {
         has_axe = false;
         has_shear = false;
 
+        if (WandsMod.config != null) {
+            WandsMod.config.ensureListsGenerated();
+        }
         if (this.player_data == null) {
             return;
         }
@@ -1721,34 +1720,33 @@ public class Wand {
         for (int t = 0; t < tools.length; t++) {
             tools[t].empty = true;
             tools[t].tool = null;
+            tools[t].toolTypes.clear();
         }
         for (int t = 0; t < tools_slots.length; t++) {
             int slot = tools_slots[t];
-            tools[slot].empty = true;
+            if (slot < 0 || slot >= tools.length) {
+                continue;
+            }
             ItemStack tool_item = player.getInventory().getItem(slot);
             tools[slot].tool = tool_item;
             if (tool_item.isEmpty()) continue;
             tools[slot].empty = false;
-            Item item = tool_item.getItem();
-            if (tool_item.is(ItemTags.PICKAXES) || WandsConfig.extra_pickaxes_list.contains(item)) {
+            EnumSet<ToolHelper.ToolType> classified = ToolHelper.classifyTool(tool_item);
+            tools[slot].toolTypes.addAll(classified);
+            if (classified.contains(ToolHelper.ToolType.PICKAXE)) {
                 has_pickaxe = true;
-                tools[slot].tooltype = ToolType.PICKAXE;
             }
-            if (tool_item.is(ItemTags.HOES) || WandsConfig.extra_hoes_list.contains(item)) {
+            if (classified.contains(ToolHelper.ToolType.HOE)) {
                 has_hoe = true;
-                tools[slot].tooltype = ToolType.HOE;
             }
-            if (tool_item.is(ItemTags.SHOVELS) || WandsConfig.extra_shovels_list.contains(item)) {
+            if (classified.contains(ToolHelper.ToolType.SHOVEL)) {
                 has_shovel = true;
-                tools[slot].tooltype = ToolType.SHOVEL;
             }
-            if (tool_item.is(ItemTags.AXES) || WandsConfig.extra_axes_list.contains(item)) {
+            if (classified.contains(ToolHelper.ToolType.AXE)) {
                 has_axe = true;
-                tools[slot].tooltype = ToolType.AXE;
             }
-            if (item instanceof ShearsItem || WandsConfig.extra_shears_list.contains(item)) {
+            if (classified.contains(ToolHelper.ToolType.SHEAR)) {
                 has_shear = true;
-                tools[slot].tooltype = ToolType.SHEAR;
             }
             n_tools++;
         }
@@ -1774,8 +1772,9 @@ public class Wand {
         for (int i = 0; i < tools.length; i++) {
             var slot = tools[i];
             if (slot == null || slot.empty) continue;
+            boolean eligibleMining = mining && !use && can_dig(state, checkSpeed, slot.tool, slot.toolTypes, i);
             if (mining && !use) {
-                var check = PoweredMining.prepare(slot.tool, level, blockPos, state, player);
+                var check = PoweredMining.prepare(slot.tool, level, blockPos, state, player, i, eligibleMining);
                 switch (check.status()) {
                     case READY -> { return new SelectedTool(slot.tool, i, check.charge()); }
                     case INSUFFICIENT_ENERGY -> {
@@ -1787,11 +1786,11 @@ public class Wand {
                 }
             }
             if (tool_would_break(slot.tool)) continue;
-            if ((mining && can_dig(state, checkSpeed, slot.tool)) ||
-                (use && ((slot.tooltype == ToolType.HOE && WandUtils.is_tillable(state)) ||
-                         (slot.tooltype == ToolType.AXE && WandUtils.can_axe_use(state)) ||
-                         (slot.tooltype == ToolType.SHOVEL && WandUtils.is_flattenable(state)) ||
-                         (slot.tooltype == ToolType.SHEAR && can_shear(state))))) {
+            if (eligibleMining ||
+                (use && ((slot.toolTypes.contains(ToolHelper.ToolType.HOE) && WandUtils.is_tillable(state)) ||
+                         (slot.toolTypes.contains(ToolHelper.ToolType.AXE) && WandUtils.can_axe_use(state)) ||
+                         (slot.toolTypes.contains(ToolHelper.ToolType.SHOVEL) && WandUtils.is_flattenable(state)) ||
+                         (slot.toolTypes.contains(ToolHelper.ToolType.SHEAR) && can_shear(state))))) {
                 return new SelectedTool(slot.tool, i, null);
             }
         }
@@ -1804,7 +1803,12 @@ public class Wand {
     }
 
     boolean can_dig(BlockState state, boolean check_speed, ItemStack digger) {
-        if (digger == null) {
+        return can_dig(state, check_speed, digger, null, -1);
+    }
+
+    private boolean can_dig(BlockState state, boolean check_speed, ItemStack digger,
+            EnumSet<ToolHelper.ToolType> toolTypes, int slotIndex) {
+        if (digger == null || state == null) {
             return false;
         }
         //?if >=1.21 {
@@ -1813,69 +1817,12 @@ public class Wand {
         /*boolean is_glass = state.getBlock() instanceof GlassBlock;
         *///?}
         boolean is_snow_layer = false;
-        boolean can_shear = false;
         Block blk = state.getBlock();
         if (blk instanceof SnowLayerBlock) {
             is_snow_layer = state.getValue(SnowLayerBlock.LAYERS) == 1;
         }
-        Item item_digger = digger.getItem();
-        //?if >=1.20.5 {
-            boolean is_tool = digger.get(DataComponents.TOOL)  != null ;
-        //?}else{
-          /*boolean is_tool=item_digger instanceof DiggerItem ;
-        *///?}
-        if ( !digger.isEmpty() && (is_tool || item_digger instanceof ShearsItem)) {
-            boolean is_allowed = false;
-            boolean minable = false;
-            if (item_digger instanceof ShearsItem) {
-                can_shear = can_shear(state);
-                is_allowed = WandsConfig.shears_allowed.contains(blk);
-            } else {
-                //?if < 26.3 {
-                if (item_digger instanceof AxeItem) {
-                    is_allowed = WandsConfig.axe_allowed.contains(blk);
-                } else {
-                    if (item_digger instanceof ShovelItem) {
-                        is_allowed = WandsConfig.shovel_allowed.contains(blk);
-                    } else {
-                        if (item_digger instanceof HoeItem) {
-                            is_allowed = WandsConfig.hoe_allowed.contains(blk);
-                        }else{
-                            //TODO: find a new way to check if it's a pickaxe
-                            is_allowed = WandsConfig.pickaxe_allowed.contains(blk);
-                        }
-                    }
-                }
-                //?} else {
-                /*if (digger.is(ItemTags.AXES)) {
-                    is_allowed = WandsConfig.axe_allowed.contains(blk);
-                } else if (digger.is(ItemTags.SHOVELS)) {
-                    is_allowed = WandsConfig.shovel_allowed.contains(blk);
-                } else if (digger.is(ItemTags.HOES)) {
-                    is_allowed = WandsConfig.hoe_allowed.contains(blk);
-                } else {
-                    is_allowed = WandsConfig.pickaxe_allowed.contains(blk);
-                }
-                *///?}
-            }
-            if (check_speed) {
-                float destroy_speed = item_digger.getDestroySpeed(digger, state);
-                boolean correct_tool = false;
-                if (!digger.isEmpty()) {
-                    //?if >=1.20.5 {
-                    Tool dtool = digger.get(DataComponents.TOOL);
-                    correct_tool = dtool != null && dtool.isCorrectForDrops(state);
-                    //?}else{
-                    /*correct_tool = item_digger.isCorrectToolForDrops(state);
-                    *///?}
-                }
-                return creative || (destroy_speed > 1.0f && correct_tool)
-                        || is_glass || is_snow_layer || is_allowed || can_shear;
-            } else {
-                return true;
-            }
-        }
-        return false;
+        return ToolHelper.canDig(digger, toolTypes, state, check_speed, creative,
+                is_glass, is_snow_layer, can_shear(state), player, slotIndex);
     }
 
     public boolean replace_fluid(BlockState state) {
@@ -2030,69 +1977,21 @@ public class Wand {
     }
 
     private boolean tool_would_break(ItemStack tool) {
-        if (tool == null) {
+        if (tool == null || tool.isEmpty()) {
             return true;
         }
+        if (!tool.isDamageableItem() || tool.getMaxDamage() <= 0) {
+            return false;
+        }
         int dmg = tool.getMaxDamage() - tool.getDamageValue();
-        boolean would_break = dmg <= TOOL_DAMAGE_STOP;
-        Item tool_item = tool.getItem();
-        if (WandsMod.config.allow_wooden_tools_to_break) {
-            if (Items.WOODEN_PICKAXE.getDefaultInstance().is(tool_item) ||
-                    Items.WOODEN_AXE.getDefaultInstance().is(tool_item) ||
-                    Items.WOODEN_SHOVEL.getDefaultInstance().is(tool_item) ||
-                    Items.WOODEN_HOE.getDefaultInstance().is(tool_item)
-            ) {
-                return false;
-            }
+        if (dmg > TOOL_DAMAGE_STOP) {
+            return false;
         }
-        if (WandsMod.config.allow_stone_tools_to_break) {
-            if (Items.STONE_PICKAXE.getDefaultInstance().is(tool_item) ||
-                    Items.STONE_AXE.getDefaultInstance().is(tool_item) ||
-                    Items.STONE_SHOVEL.getDefaultInstance().is(tool_item) ||
-                    Items.STONE_HOE.getDefaultInstance().is(tool_item)
-            ) {
-                return false;
-            }
+        Boolean extraCanBreak = WandsConfig.canExtraToolBreak(tool);
+        if (extraCanBreak != null) {
+            return !extraCanBreak;
         }
-        //?if >=1.21.9 {
-        if (WandsMod.config.allow_copper_tools_to_break) {
-            if (Items.COPPER_PICKAXE.getDefaultInstance().is(tool_item) ||
-                    Items.COPPER_AXE.getDefaultInstance().is(tool_item) ||
-                    Items.COPPER_SHOVEL.getDefaultInstance().is(tool_item) ||
-                    Items.COPPER_HOE.getDefaultInstance().is(tool_item)
-            ) {
-                return false;
-            }
-        }
-        //?}
-        if (WandsMod.config.allow_iron_tools_to_break) {
-            if (Items.IRON_PICKAXE.getDefaultInstance().is(tool_item) ||
-                    Items.IRON_AXE.getDefaultInstance().is(tool_item) ||
-                    Items.IRON_SHOVEL.getDefaultInstance().is(tool_item) ||
-                    Items.IRON_HOE.getDefaultInstance().is(tool_item)
-            ) {
-                return false;
-            }
-        }
-        if (WandsMod.config.allow_diamond_tools_to_break) {
-            if (Items.DIAMOND_PICKAXE.getDefaultInstance().is(tool_item) ||
-                    Items.DIAMOND_AXE.getDefaultInstance().is(tool_item) ||
-                    Items.DIAMOND_SHOVEL.getDefaultInstance().is(tool_item) ||
-                    Items.DIAMOND_HOE.getDefaultInstance().is(tool_item)
-            ) {
-                return false;
-            }
-        }
-        if (WandsMod.config.allow_netherite_tools_to_break) {
-            if (Items.NETHERITE_PICKAXE.getDefaultInstance().is(tool_item) ||
-                    Items.NETHERITE_AXE.getDefaultInstance().is(tool_item) ||
-                    Items.NETHERITE_SHOVEL.getDefaultInstance().is(tool_item) ||
-                    Items.NETHERITE_HOE.getDefaultInstance().is(tool_item)
-            ) {
-                return false;
-            }
-        }
-        return would_break;
+        return !ToolHelper.isVanillaToolAllowedToBreak(tool.getItem(), WandsMod.config);
     }
 
     private boolean wand_would_break() {
