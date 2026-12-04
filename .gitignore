@@ -34,3 +34,4 @@ test-env
 /META-INF/
 /net/
 versions/*/logs
+versions/*/.eclipse
