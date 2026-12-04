@@ -70,6 +70,59 @@ public class WandsConfig {
     }
 
     private static WandsConfig INSTANCE = null;
+
+    // Transient server-synced overrides (static fields are ignored by Gson and never saved to wands.json)
+    private static volatile boolean hasServerOverrides = false;
+    private static volatile float server_blocks_per_xp = 0.0f;
+    private static volatile boolean server_destroy_in_survival_drop = true;
+    private static volatile boolean server_survival_unenchanted_drops = true;
+    private static volatile boolean server_mend_tools = true;
+
+    public static void applyServerOverrides(float blocks_per_xp, boolean destroy_in_survival_drop,
+                                            boolean survival_unenchanted_drops, boolean mend_tools) {
+        server_blocks_per_xp = blocks_per_xp;
+        server_destroy_in_survival_drop = destroy_in_survival_drop;
+        server_survival_unenchanted_drops = survival_unenchanted_drops;
+        server_mend_tools = mend_tools;
+        hasServerOverrides = true;
+    }
+
+    public static void clearServerOverrides() {
+        hasServerOverrides = false;
+    }
+
+    public static boolean hasServerOverrides() {
+        return hasServerOverrides;
+    }
+
+    public static float getBlocksPerXp() {
+        if (hasServerOverrides) {
+            return server_blocks_per_xp;
+        }
+        return WandsMod.config != null ? WandsMod.config.blocks_per_xp : def_blocks_per_xp;
+    }
+
+    public static boolean isDestroyInSurvivalDrop() {
+        if (hasServerOverrides) {
+            return server_destroy_in_survival_drop;
+        }
+        return WandsMod.config == null || WandsMod.config.destroy_in_survival_drop;
+    }
+
+    public static boolean isSurvivalUnenchantedDrops() {
+        if (hasServerOverrides) {
+            return server_survival_unenchanted_drops;
+        }
+        return WandsMod.config == null || WandsMod.config.survival_unenchanted_drops;
+    }
+
+    public static boolean isMendTools() {
+        if (hasServerOverrides) {
+            return server_mend_tools;
+        }
+        return WandsMod.config == null || WandsMod.config.mend_tools;
+    }
+
     //Server options
     final public static String[] default_pickaxe_allowed = {"minecraft:sea_lantern", "minecraft:glowstone"};
     final public static String[] default_axe_allowed = {};

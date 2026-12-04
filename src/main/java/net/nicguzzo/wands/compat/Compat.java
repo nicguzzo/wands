@@ -341,6 +341,24 @@ public class Compat {
         //?}
     }
 
+    /**
+     * Normalizes a raw mouse button id to the legacy GLFW numbering
+     * (0 = left, 1 = right, 2 = middle, 3/4 = side buttons).
+     * Since 26.3 Minecraft uses SDL numbering (1 = left, 2 = middle, 3 = right, 4/5 = side).
+     */
+    static public int mouseButton(int raw){
+        //? if >= 26.3 {
+        /*return switch (raw) {
+            case 1 -> 0;
+            case 2 -> 2;
+            case 3 -> 1;
+            default -> raw >= 4 ? raw - 1 : raw;
+        };
+        *///?} else {
+        return raw;
+        //?}
+    }
+
     static public void set_carried(Player player, AbstractContainerMenu menu, ItemStack itemStack){
             menu.setCarried(itemStack);
     }

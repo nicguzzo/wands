@@ -2,6 +2,7 @@ package net.nicguzzo.wands.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import net.nicguzzo.wands.WandsMod;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -64,5 +65,58 @@ class WandsConfigToolTest {
 
         WandsConfig.ExtraTool entry = new WandsConfig.ExtraTool();
         assertFalse(entry.can_break);
+    }
+
+    @Test
+    void serverOverridesDoNotMutateLocalConfigOrSerializeToJson() {
+        WandsConfig prevConfig = WandsMod.config;
+        try {
+            WandsConfig local = new WandsConfig();
+            local.blocks_per_xp = 1.5f;
+            local.destroy_in_survival_drop = true;
+            local.survival_unenchanted_drops = true;
+            local.mend_tools = true;
+            WandsMod.config = local;
+            WandsConfig.clearServerOverrides();
+
+            assertFalse(WandsConfig.hasServerOverrides());
+            assertEquals(1.5f, WandsConfig.getBlocksPerXp());
+            assertTrue(WandsConfig.isDestroyInSurvivalDrop());
+            assertTrue(WandsConfig.isSurvivalUnenchantedDrops());
+            assertTrue(WandsConfig.isMendTools());
+
+            WandsConfig.applyServerOverrides(8.0f, false, false, false);
+
+            assertTrue(WandsConfig.hasServerOverrides());
+            assertEquals(8.0f, WandsConfig.getBlocksPerXp());
+            assertFalse(WandsConfig.isDestroyInSurvivalDrop());
+            assertFalse(WandsConfig.isSurvivalUnenchantedDrops());
+            assertFalse(WandsConfig.isMendTools());
+
+            // Local config instance remains untouched
+            assertEquals(1.5f, local.blocks_per_xp);
+            assertTrue(local.destroy_in_survival_drop);
+            assertTrue(local.survival_unenchanted_drops);
+            assertTrue(local.mend_tools);
+
+            // Serializing local config preserves local values, not server overrides
+            Gson gson = new GsonBuilder().create();
+            WandsConfig roundTrip = gson.fromJson(gson.toJson(local), WandsConfig.class);
+            assertEquals(1.5f, roundTrip.blocks_per_xp);
+            assertTrue(roundTrip.destroy_in_survival_drop);
+            assertTrue(roundTrip.survival_unenchanted_drops);
+            assertTrue(roundTrip.mend_tools);
+
+            // Clearing overrides restores local values
+            WandsConfig.clearServerOverrides();
+            assertFalse(WandsConfig.hasServerOverrides());
+            assertEquals(1.5f, WandsConfig.getBlocksPerXp());
+            assertTrue(WandsConfig.isDestroyInSurvivalDrop());
+            assertTrue(WandsConfig.isSurvivalUnenchantedDrops());
+            assertTrue(WandsConfig.isMendTools());
+        } finally {
+            WandsConfig.clearServerOverrides();
+            WandsMod.config = prevConfig;
+        }
     }
 }

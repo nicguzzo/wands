@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.HitResult;
 import net.nicguzzo.wands.WandsMod;
 import net.nicguzzo.wands.compat.RcId;
+import net.nicguzzo.wands.config.WandsConfig;
 import net.nicguzzo.wands.config.WandsConfig.HudMode;
 import net.nicguzzo.wands.client.render.ClientRender;
 import net.nicguzzo.wands.items.BlueprintItem;
@@ -197,7 +198,11 @@ public class WandsModClient {
         *///?}
         if (client.player == null || client.level == null) {
             ClientRender.resetOnLevelChange(null);
+            WandsConfig.clearServerOverrides();
             return;
+        }
+        if (client.getCurrentServer() == null && WandsConfig.hasServerOverrides()) {
+            WandsConfig.clearServerOverrides();
         }
         ClientRender.resetOnLevelChange(client.level);
 

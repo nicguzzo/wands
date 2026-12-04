@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.3
+
+### Bug fix
+- Palette and Blueprint can't set ghost blocks, Minecraft 26.3 changed how mouse buttons are numbered: left is now 1, middle 2 and right 3 (before, left was 0 and right 1)
+
 ## 3.3.2
 
 ### New features

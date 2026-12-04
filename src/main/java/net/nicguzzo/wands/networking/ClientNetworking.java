@@ -27,6 +27,7 @@ import net.nicguzzo.wands.WandsMod;
 import net.nicguzzo.wands.client.WandsModClient;
 import net.nicguzzo.wands.client.render.ClientRender;
 import net.nicguzzo.wands.compat.Compat;
+import net.nicguzzo.wands.config.WandsConfig;
 import net.nicguzzo.wands.utils.WandUtils;
 import net.nicguzzo.wands.wand.PlayerWand;
 import net.nicguzzo.wands.wand.Wand;
@@ -105,11 +106,8 @@ public class ClientNetworking {
     }
     static public void ReceiveConfPacket(float blocks_per_xp, boolean destroy_in_survival_drop, boolean survival_unenchanted_drops, boolean mend_tools){
         ServerData srv = Minecraft.getInstance().getCurrentServer();
-        if (srv != null && WandsMod.config != null) {
-            WandsMod.config.blocks_per_xp = blocks_per_xp;
-            WandsMod.config.destroy_in_survival_drop = destroy_in_survival_drop;
-            WandsMod.config.survival_unenchanted_drops = survival_unenchanted_drops;
-            WandsMod.config.mend_tools = mend_tools;
+        if (srv != null) {
+            WandsConfig.applyServerOverrides(blocks_per_xp, destroy_in_survival_drop, survival_unenchanted_drops, mend_tools);
         }
     }
     static public void ReceiveGlobalSettings(Player player,boolean drop_pos) {

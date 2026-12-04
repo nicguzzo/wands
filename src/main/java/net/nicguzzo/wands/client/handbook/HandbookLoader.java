@@ -15,6 +15,7 @@ import net.nicguzzo.wands.client.handbook.HandbookModel.*;
 import net.nicguzzo.wands.client.handbook.media.HandbookImageCache;
 import net.nicguzzo.wands.compat.Compat;
 import net.nicguzzo.wands.compat.RcId;
+import net.nicguzzo.wands.config.WandsConfig;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -203,7 +204,7 @@ public final class HandbookLoader {
                     case "gold_wand_durability": return String.valueOf(WandsMod.config.gold_wand_durability);
                     case "diamond_wand_durability": return String.valueOf(WandsMod.config.diamond_wand_durability);
                     case "netherite_wand_durability": return String.valueOf(WandsMod.config.netherite_wand_durability);
-                    case "blocks_per_xp": return String.valueOf(WandsMod.config.blocks_per_xp);
+                    case "blocks_per_xp": return String.valueOf(WandsConfig.getBlocksPerXp());
                     default: return configKey;
                 }
             }

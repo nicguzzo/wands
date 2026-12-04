@@ -1343,7 +1343,7 @@ public class Wand {
             }
         }
 
-        float blocksPerXp = WandsMod.config.blocks_per_xp;
+        float blocksPerXp = WandsConfig.getBlocksPerXp();
         double xpCost = !creative && blocksPerXp > 0 ? 1.0 / blocksPerXp : 0;
         boolean _can_destroy = creative;
         no_tool = false;
@@ -1503,7 +1503,7 @@ public class Wand {
         }
 
         if (breaksExisting && !_can_destroy) return false;
-        boolean dropLoot = breaksExisting && WandsMod.config.destroy_in_survival_drop;
+        boolean dropLoot = breaksExisting && WandsConfig.isDestroyInSurvivalDrop();
         if (destroy) {
             placed = destroyBlock(block_pos, dropLoot);
         } else if (!use) {

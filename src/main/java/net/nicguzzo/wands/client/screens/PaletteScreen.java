@@ -203,7 +203,7 @@ public class PaletteScreen extends AbstractContainerScreen<PaletteMenu> {
     {
         int mouseX=(int)mouseButtonEvent.x();
         int mouseY=(int)mouseButtonEvent.y();
-        int button=mouseButtonEvent.button();
+        int button=Compat.mouseButton(mouseButtonEvent.button());
         boolean hasShiftDown=mouseButtonEvent.hasShiftDown();
     //?}else{
     /*public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -248,7 +248,7 @@ public class PaletteScreen extends AbstractContainerScreen<PaletteMenu> {
     public boolean mouseDragged(MouseButtonEvent mouseButtonEvent, double d, double e){
         int mouseX=(int)mouseButtonEvent.x();
         int mouseY=(int)mouseButtonEvent.y();
-        int button=mouseButtonEvent.button();
+        int button=Compat.mouseButton(mouseButtonEvent.button());
     //?}else{
     /*public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY){
     *///?}

@@ -955,7 +955,7 @@ public class HandbookScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent mouseButtonEvent, boolean bl) {
         int mouseX = (int) mouseButtonEvent.x();
         int mouseY = (int) mouseButtonEvent.y();
-        int button = mouseButtonEvent.button();
+        int button = Compat.mouseButton(mouseButtonEvent.button());
     //?} else {
     /*public boolean mouseClicked(double dMouseX, double dMouseY, int button) {
         int mouseX = (int) dMouseX;

@@ -33,3 +33,4 @@ mc1.21.11/common/src/main/resources/assets/wands/lang
 test-env
 /META-INF/
 /net/
+versions/*/logs
