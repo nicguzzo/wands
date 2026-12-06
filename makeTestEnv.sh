@@ -156,10 +156,20 @@ download_launcher() {
 
     pushd "$TEST_ENV_DIR" >/dev/null
     if [[ "$FILE_NAME" == *.zip ]]; then
-        unzip -q -o "$FILE_NAME"
+        if command -v unzip &> /dev/null; then
+            unzip -q -o "$FILE_NAME" || { echo "ERROR: unzip failed to extract $FILE_NAME"; exit 1; }
+        elif command -v powershell.exe &> /dev/null; then
+            echo "  -> 'unzip' not found, falling back to PowerShell Expand-Archive..."
+            powershell.exe -NoProfile -Command "Expand-Archive -Force -Path '$FILE_NAME' -DestinationPath '.'" \
+                || { echo "ERROR: PowerShell failed to extract $FILE_NAME"; exit 1; }
+        else
+            echo "ERROR: Cannot extract $FILE_NAME: neither 'unzip' nor 'powershell.exe' is available."
+            echo "       Install unzip, or extract the archive into $TEST_ENV_DIR manually."
+            exit 1
+        fi
         rm -f "$FILE_NAME"
     elif [[ "$FILE_NAME" == *.tar.gz ]]; then
-        tar -xzf "$FILE_NAME"
+        tar -xzf "$FILE_NAME" || { echo "ERROR: tar failed to extract $FILE_NAME"; exit 1; }
         rm -f "$FILE_NAME"
     fi
 
@@ -180,6 +190,12 @@ download_launcher() {
         CMD_LAUNCHER="$TEST_ENV_DIR/portablemc"
     fi
     popd >/dev/null
+
+    if [ ! -f "$CMD_LAUNCHER" ]; then
+        echo "ERROR: portablemc was downloaded but '$CMD_LAUNCHER' was not found after extraction."
+        echo "       Check the contents of $TEST_ENV_DIR and place the executable there manually."
+        exit 1
+    fi
 }
 
 # ------------------------------------------------------------------------------

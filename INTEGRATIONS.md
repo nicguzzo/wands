@@ -1,6 +1,6 @@
 # Storage and modpack integrations
 
-Wands checks the offhand first, then inventory slots and the shulker boxes and magic bags in those slots. On Minecraft 1.21.1 NeoForge, Survival placement, replacement, and Paste can also take materials from Sophisticated Backpacks before drawing the remaining cost from a linked network. TNT and bucket actions use their existing local rules. Creative undo and redo change world snapshots without moving materials.
+Wands checks the offhand first, then inventory slots and the shulker boxes and magic bags in those slots. On Minecraft 1.20.1 Forge and 1.21.1–26.3 NeoForge, Survival placement, replacement, and Paste can also take materials from Sophisticated Backpacks before drawing the remaining cost from a linked network. TNT and bucket actions use their existing local rules. Creative undo and redo change world snapshots without moving materials.
 
 ## Linking and compatibility
 
@@ -27,7 +27,7 @@ Placement validates claims, collision, tools, and survival rules before requesti
 
 Sophisticated Backpacks support covers the offhand, carried slots, chest equipment, and Curios slots. Equip or carry the backpack and use the wand as usual. Each backpack inventory is counted once. An Inception backpack exposes its top-level slots to the wand and applies the backpack's effective I/O filters, including filters from functional nested upgrades. With mine-to-inventory enabled, eligible mined blocks can go to backpacks after the usual containers. Backpack insertion restrictions, upgraded capacities, and the wand's existing stop-on-full behavior apply. Refunds bypass ordinary deposits when an upgrade could void or divert the items. Curios contributes equipment discovery. Future accessory integrations can use the same backpack transfer code.
 
-The backpack integration is optional on Minecraft 1.21.1 NeoForge. Its dependency versions come from the ATM10 8.6 manifest. Carried and chest slots work without Curios. Discovery is limited to top-level backpacks with their own storage. [ATM10 8.6](https://www.curseforge.com/minecraft/modpacks/all-the-mods-10/files/9620701)
+The backpack integration is optional on Minecraft 1.20.1 Forge and 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3 NeoForge. The 1.21.1 dependency versions come from the ATM10 8.6 manifest. 1.21.11 and later use the NeoForge transfer API adapter (`SophisticatedBackpacksTransfer`), and 1.20.1 uses the Forge capability adapter (`SophisticatedBackpacksForge`); only the 1.21.1 adapter has been exercised in game. Carried and chest slots work without Curios. Discovery is limited to top-level backpacks with their own storage. [ATM10 8.6](https://www.curseforge.com/minecraft/modpacks/all-the-mods-10/files/9620701)
 
 ## Verification and next steps
 

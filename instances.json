@@ -108,7 +108,7 @@
       { "project_id": 438497, "slug": "ftb-teams-fabric" },
       { "project_id": 438495, "slug": "ftb-library-fabric" }
     ],
-    "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.11.38-beta/neoforge-21.11.42-installer.jar",
+    "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.11.42/neoforge-21.11.42-installer.jar",
     "java_key": "java_21"
   },
   {
@@ -194,6 +194,47 @@
     "java_key": "java_25"
   },
   {
+    "name": "26.3-Fabric",
+    "game_version": "26.3",
+    "loader": "fabric",
+    "jar_dir": "./versions/26.3-fabric/build/libs",
+    "dependencies": ["fabric-api", "cloth-config", "modmenu"],
+    "optional_dependencies": [
+      "jei",
+      "open-parties-and-claims",
+      "forge-config-api-port",
+      "flan",
+      "goml-reserved"
+    ],
+    "optional_curseforge_dependencies": [
+      { "project_id": 472657, "slug": "ftb-chunks-fabric" },
+      { "project_id": 438497, "slug": "ftb-teams-fabric" },
+      { "project_id": 438495, "slug": "ftb-library-fabric" }
+    ],
+    "server_installer_url": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.0.1/fabric-installer-1.0.1.jar",
+    "java_key": "java_25"
+  },
+  {
+    "name": "26.3-NeoForge",
+    "game_version": "26.3",
+    "loader": "neoforge",
+    "jar_dir": "./versions/26.3-neoforge/build/libs",
+    "dependencies": ["cloth-config"],
+    "optional_dependencies": [
+      "jei",
+      "open-parties-and-claims",
+      "forge-config-api-port",
+      "flan"
+    ],
+    "optional_curseforge_dependencies": [
+      { "project_id": 472657, "slug": "ftb-chunks-fabric" },
+      { "project_id": 438497, "slug": "ftb-teams-fabric" },
+      { "project_id": 438495, "slug": "ftb-library-fabric" }
+    ],
+    "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.101/neoforge-26.3.0.101-installer.jar",
+    "java_key": "java_25"
+  },
+  {
     "name": "1.20.1-Fabric-ModCompat",
     "instance_dir": "mod_compat_instances",
     "with_guest": false,
@@ -271,7 +312,9 @@
       "simply-tools",
       "libx",
       "just-hammers",
-      "farmers-delight"
+      "farmers-delight",
+      "sophisticated-backpacks",
+      "sophisticated-core"
     ],
     "server_installer_url": "https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.10/forge-1.20.1-47.4.10-installer.jar",
     "java_key": "java_17"
@@ -344,7 +387,10 @@
       "simply-tools",
       "libx",
       "just-hammers",
-      "farmers-delight"
+      "farmers-delight",
+      "sophisticated-backpacks",
+      "sophisticated-core",
+      "curios"
     ],
     "curseforge_dependencies": [
       { "project_id": 1002348, "slug": "justdirethings" }
@@ -392,12 +438,69 @@
       "silent-lib",
       "simply-tools",
       "libx",
-      "just-hammers"
+      "just-hammers",
+      "sophisticated-backpacks",
+      "sophisticated-core",
+      "curios"
     ],
     "curseforge_dependencies": [
       { "project_id": 1002348, "slug": "justdirethings" }
     ],
     "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.1.2.43-beta/neoforge-26.1.2.43-beta-installer.jar",
+    "java_key": "java_25"
+  },
+  {
+    "name": "1.21.11-NeoForge-ModCompat",
+    "instance_dir": "mod_compat_instances",
+    "with_guest": false,
+    "game_version": "1.21.11",
+    "loader": "neoforge",
+    "jar_dir": "./versions/1.21.11-neoforge/build/libs",
+    "dependencies": [
+      "cloth-config",
+      "jei",
+      "mezzconfig",
+      "sophisticated-backpacks",
+      "sophisticated-core",
+      "curios"
+    ],
+    "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/21.11.42/neoforge-21.11.42-installer.jar",
+    "java_key": "java_21"
+  },
+  {
+    "name": "26.2-NeoForge-ModCompat",
+    "instance_dir": "mod_compat_instances",
+    "with_guest": false,
+    "game_version": "26.2",
+    "loader": "neoforge",
+    "jar_dir": "./versions/26.2-neoforge/build/libs",
+    "dependencies": [
+      "cloth-config",
+      "jei",
+      "mezzconfig",
+      "sophisticated-backpacks",
+      "sophisticated-core",
+      "curios"
+    ],
+    "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.2.0.52-beta/neoforge-26.2.0.52-beta-installer.jar",
+    "java_key": "java_25"
+  },
+  {
+    "name": "26.3-NeoForge-ModCompat",
+    "instance_dir": "mod_compat_instances",
+    "with_guest": false,
+    "game_version": "26.3",
+    "loader": "neoforge",
+    "jar_dir": "./versions/26.3-neoforge/build/libs",
+    "dependencies": [
+      "cloth-config",
+      "jei",
+      "mezzconfig",
+      "sophisticated-backpacks",
+      "sophisticated-core",
+      "curios"
+    ],
+    "server_installer_url": "https://maven.neoforged.net/releases/net/neoforged/neoforge/26.3.0.101/neoforge-26.3.0.101-installer.jar",
     "java_key": "java_25"
   }
 ]

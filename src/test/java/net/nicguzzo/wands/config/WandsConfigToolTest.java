@@ -6,6 +6,7 @@ import net.nicguzzo.wands.WandsMod;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class WandsConfigToolTest {
 
@@ -69,6 +70,8 @@ class WandsConfigToolTest {
 
     @Test
     void serverOverridesDoNotMutateLocalConfigOrSerializeToJson() {
+        // WandsMod references Minecraft classes, which are on the unit-test classpath only in Fabric builds.
+        assumeTrue(minecraftOnClasspath(), "Minecraft classes are not on the test classpath");
         WandsConfig prevConfig = WandsMod.config;
         try {
             WandsConfig local = new WandsConfig();
@@ -117,6 +120,15 @@ class WandsConfigToolTest {
         } finally {
             WandsConfig.clearServerOverrides();
             WandsMod.config = prevConfig;
+        }
+    }
+
+    private static boolean minecraftOnClasspath() {
+        try {
+            Class.forName("net.minecraft.world.entity.player.Player", false, WandsConfigToolTest.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
         }
     }
 }
