@@ -1311,7 +1311,9 @@ public class Wand {
             if (pa != null) {
                 cost = placementCost(st, state, breaksExisting);
                 if (cost > pa.available() - pa.placed) return false;
-                externalCost = (int) Math.max(0, cost - (pa.in_player - pa.placed));
+                // Spend the inventory first, then external storage, and the offhand last.
+                long inventoryLeft = Math.max(0, pa.in_player - pa.in_offhand - pa.placed);
+                externalCost = (int) Math.min(Math.max(0, cost - inventoryLeft), pa.in_external);
             }
         }
         ClaimDispatch.Action action = ClaimDispatch.Action.PLACE;

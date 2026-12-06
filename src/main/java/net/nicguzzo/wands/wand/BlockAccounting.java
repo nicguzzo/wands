@@ -10,6 +10,8 @@ public class BlockAccounting {
     public int placed = 0;
     public int needed = 0;
     public long in_player = 0;
+    // Part of in_player held in the offhand, which is spent last so the selected block stays in hand.
+    long in_offhand = 0;
     int in_external = 0;
     final List<SourceBalance> sources = new ArrayList<>();
 
