@@ -27,15 +27,16 @@ public final class SophisticatedBackpacks {
         int deposit(ItemStack material, int limit);
     }
 
-    public static List<Source> open(Player player) {
+    /** @param magicBags also take materials from magic bags stored in the backpacks */
+    public static List<Source> open(Player player, boolean magicBags) {
         //? if has_sophisticated_backpacks {
         /*if (player instanceof ServerPlayer serverPlayer && ModList.get().isLoaded("sophisticatedbackpacks")) {
             //? if forge {
-            /^return SophisticatedBackpacksForge.open(serverPlayer);
+            /^return SophisticatedBackpacksForge.open(serverPlayer, magicBags);
             ^///? } else if <1.21.11 {
-            /^return SophisticatedBackpacksItemHandler.open(serverPlayer);
+            /^return SophisticatedBackpacksItemHandler.open(serverPlayer, magicBags);
             ^///? } else {
-            return SophisticatedBackpacksTransfer.open(serverPlayer);
+            return SophisticatedBackpacksTransfer.open(serverPlayer, magicBags);
             //? }
         }
         *///? }

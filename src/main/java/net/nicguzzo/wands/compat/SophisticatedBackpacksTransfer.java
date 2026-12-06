@@ -7,12 +7,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import net.nicguzzo.wands.items.MagicBagItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
@@ -22,6 +25,7 @@ import net.p3pp3rf1y.sophisticatedcore.api.IIOFilterUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.FilteredItemHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.IInventoryPartHandler;
+import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.FilterLogic;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IInsertResponseUpgrade;
@@ -46,7 +50,8 @@ final class SophisticatedBackpacksTransfer {
     private static final Identifier LINKED_STORAGE_ENDPOINT =
             Identifier.fromNamespaceAndPath("sophisticatedcore", "linked_storage_endpoint");
 
-    static List<SophisticatedBackpacks.Source> open(ServerPlayer player) {
+    static List<SophisticatedBackpacks.Source> open(ServerPlayer player, boolean magicBags) {
+        var level = magicBags ? player.level() : null;
         var linkedType = BuiltInRegistries.DATA_COMPONENT_TYPE.getValue(LINKED_STORAGE_ENDPOINT);
         var sources = new ArrayList<SophisticatedBackpacks.Source>();
         Set<ItemStack> seenStacks = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -57,7 +62,7 @@ final class SophisticatedBackpacksTransfer {
                     || isLinked(backpack, linkedType)) return;
             var contents = backpack.get(ModCoreDataComponents.STORAGE_UUID);
             if (contents == null || seenContents.add(contents)) {
-                sources.add(new BackpackSource(slot, backpack, contents, linkedType));
+                sources.add(new BackpackSource(slot, backpack, contents, linkedType, level));
             }
         };
 
@@ -80,12 +85,15 @@ final class SophisticatedBackpacksTransfer {
         private final Supplier<ItemStack> slot;
         private final ItemStack backpack;
         private final DataComponentType<?> linkedType;
+        // Level used to read magic bag contents; null when magic bags are not searched.
+        private final Level level;
         private UUID contents;
 
-        BackpackSource(Supplier<ItemStack> slot, ItemStack backpack, UUID contents, DataComponentType<?> linkedType) {
+        BackpackSource(Supplier<ItemStack> slot, ItemStack backpack, UUID contents, DataComponentType<?> linkedType, Level level) {
             this.slot = slot;
             this.backpack = backpack;
             this.contents = contents;
+            this.level = level;
             this.linkedType = linkedType;
         }
 
@@ -93,15 +101,20 @@ final class SophisticatedBackpacksTransfer {
         public int extract(ItemStack material, int limit, boolean simulate) {
             if (contents == null || !canTransfer(material, limit)) return 0;
 
-            var storage = openTopLevelStorage(BackpackWrapper.fromStack(backpack));
+            var wrapper = BackpackWrapper.fromStack(backpack);
+            var storage = openTopLevelStorage(wrapper);
             var resource = ItemResource.of(material);
+            int extracted;
             // A simulation runs the real extraction in a transaction that is never committed,
             // so upgraded slot capacities and filters are counted exactly.
             try (var transaction = Transaction.openRoot()) {
-                int extracted = extractFromSlots(storage, resource, limit, transaction);
+                extracted = extractFromSlots(storage, resource, limit, transaction);
                 if (!simulate) transaction.commit();
-                return extracted;
             }
+            if (level != null && extracted < limit) {
+                extracted += takeFromMagicBags(wrapper.getInventoryHandler(), material.getItem(), limit - extracted, simulate);
+            }
+            return extracted;
         }
 
         @Override
@@ -183,6 +196,27 @@ final class SophisticatedBackpacksTransfer {
                 transaction.commit();
                 return inserted;
             }
+        }
+
+        // Magic bags in the backpack's own slots. Each bag keeps one count, so a stack of several bags is skipped.
+        private int takeFromMagicBags(InventoryHandler inventory, Item item, int limit, boolean simulate) {
+            int remaining = limit;
+            for (int index = 0; index < inventory.size() && remaining > 0; index++) {
+                var bag = inventory.getStackInSlot(index);
+                if (!(bag.getItem() instanceof MagicBagItem) || bag.getCount() != 1
+                        || inventory.getInventoryPartitioner().getPartBySlot(index).getClass()
+                                != IInventoryPartHandler.Default.class) continue;
+                int total = MagicBagItem.getTotal(bag);
+                if (total <= 0 || MagicBagItem.getItem(bag, level).getItem() != item) continue;
+                int taken = Math.min(total, remaining);
+                if (!simulate) {
+                    var updated = bag.copy();
+                    MagicBagItem.dec(updated, taken);
+                    inventory.setStackInSlot(index, updated);
+                }
+                remaining -= taken;
+            }
+            return limit - remaining;
         }
 
         private int depositIntoNewBackpack(ItemStack material, int limit) {

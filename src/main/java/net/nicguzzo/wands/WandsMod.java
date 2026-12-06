@@ -37,6 +37,7 @@ public class WandsMod {
     public static boolean has_goml = false;
     public static boolean has_yawp = false;
     public static boolean has_cadmus = false;
+    public static boolean has_sophisticated_backpacks = false;
     public static boolean has_mekanism = false;
     public static boolean has_factions = false;
 

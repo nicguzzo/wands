@@ -238,7 +238,10 @@ public class InventoryManager {
     }
 
     private List<SophisticatedBackpacks.Source> backpacks(Wand wand) {
-        if (backpacks == null) backpacks = SophisticatedBackpacks.open(wand.player);
+        if (backpacks == null) {
+            backpacks = SophisticatedBackpacks.open(wand.player,
+                    WandProps.getFlag(wand.wand_stack, WandProps.Flag.BACKPACK_MAGIC_BAGS));
+        }
         return backpacks;
     }
 
@@ -246,9 +249,11 @@ public class InventoryManager {
         MaterialSource linkedStorage = null;
         for (var entry : wand.block_accounting.entrySet()) {
             var count = entry.getValue();
-            if (count.needed <= count.in_player) continue;
+            // The offhand is spent last, so external storage covers what the rest of the inventory cannot.
+            long inventory = count.in_player - count.in_offhand;
+            if (count.needed <= inventory) continue;
             var material = entry.getKey().getDefaultInstance();
-            int shortfall = (int) (count.needed - count.in_player);
+            int shortfall = (int) (count.needed - inventory);
             for (var backpack : backpacks(wand)) {
                 shortfall -= countSource(count, backpack, material, shortfall);
                 if (shortfall == 0) break;

@@ -6,9 +6,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.nicguzzo.wands.items.MagicBagItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
@@ -43,7 +46,8 @@ final class SophisticatedBackpacksItemHandler {
     private static final ResourceLocation LINKED_STORAGE_ENDPOINT =
             ResourceLocation.fromNamespaceAndPath("sophisticatedcore", "linked_storage_endpoint");
 
-    static List<SophisticatedBackpacks.Source> open(ServerPlayer player) {
+    static List<SophisticatedBackpacks.Source> open(ServerPlayer player, boolean magicBags) {
+        var level = magicBags ? player.level() : null;
         var registry = BuiltInRegistries.DATA_COMPONENT_TYPE;
         var linkedType = registry.get(LINKED_STORAGE_ENDPOINT);
         var sources = new ArrayList<SophisticatedBackpacks.Source>();
@@ -55,7 +59,7 @@ final class SophisticatedBackpacksItemHandler {
                     || isLinked(backpack, linkedType)) return;
             var contents = backpack.get(ModCoreDataComponents.STORAGE_UUID);
             if (contents == null || seenContents.add(contents)) {
-                sources.add(new BackpackSource(slot, backpack, contents, linkedType));
+                sources.add(new BackpackSource(slot, backpack, contents, linkedType, level));
             }
         };
 
@@ -78,12 +82,15 @@ final class SophisticatedBackpacksItemHandler {
         private final Supplier<ItemStack> slot;
         private final ItemStack backpack;
         private final DataComponentType<?> linkedType;
+        // Level used to read magic bag contents; null when magic bags are not searched.
+        private final Level level;
         private UUID contents;
 
-        BackpackSource(Supplier<ItemStack> slot, ItemStack backpack, UUID contents, DataComponentType<?> linkedType) {
+        BackpackSource(Supplier<ItemStack> slot, ItemStack backpack, UUID contents, DataComponentType<?> linkedType, Level level) {
             this.slot = slot;
             this.backpack = backpack;
             this.contents = contents;
+            this.level = level;
             this.linkedType = linkedType;
         }
 
@@ -95,8 +102,12 @@ final class SophisticatedBackpacksItemHandler {
             var wrapper = BackpackWrapper.fromStack(backpack);
             var storage = openTopLevelStorage(wrapper);
             if (storage == null) return 0;
-            return simulate ? countExtractable(storage, wrapper.getInventoryHandler(), request)
+            int extracted = simulate ? countExtractable(storage, wrapper.getInventoryHandler(), request)
                     : extractFromSlots(storage, request);
+            if (level != null && extracted < limit) {
+                extracted += takeFromMagicBags(wrapper.getInventoryHandler(), material.getItem(), limit - extracted, simulate);
+            }
+            return extracted;
         }
 
         @Override
@@ -190,6 +201,27 @@ final class SophisticatedBackpacksItemHandler {
                 }
             }
             return request.getCount() - remaining;
+        }
+
+        // Magic bags in the backpack's own slots. Each bag keeps one count, so a stack of several bags is skipped.
+        private int takeFromMagicBags(InventoryHandler inventory, Item item, int limit, boolean simulate) {
+            int remaining = limit;
+            for (int index = 0; index < inventory.getSlots() && remaining > 0; index++) {
+                var bag = inventory.getStackInSlot(index);
+                if (!(bag.getItem() instanceof MagicBagItem) || bag.getCount() != 1
+                        || inventory.getInventoryPartitioner().getPartBySlot(index).getClass()
+                                != IInventoryPartHandler.Default.class) continue;
+                int total = MagicBagItem.getTotal(bag);
+                if (total <= 0 || MagicBagItem.getItem(bag, level).getItem() != item) continue;
+                int taken = Math.min(total, remaining);
+                if (!simulate) {
+                    var updated = bag.copy();
+                    MagicBagItem.dec(updated, taken);
+                    inventory.setStackInSlot(index, updated);
+                }
+                remaining -= taken;
+            }
+            return limit - remaining;
         }
 
         private int depositIntoNewBackpack(ItemStack request) {

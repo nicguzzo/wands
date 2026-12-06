@@ -345,7 +345,8 @@ public class WandProps {
         RFILLED("rfill", "filled", true),
         TARGET_AIR("target_air", "target_air", false),
         CLEAR_P1("clear_p1", "keep_start", true),
-        BOX_INVERTED("box_inverted", "box_invert", false);
+        BOX_INVERTED("box_inverted", "box_invert", false),
+        BACKPACK_MAGIC_BAGS("backpack_magic_bags", "access_magic_bags", true);
 
         private final String nbtKey;
         public final String labelKey;
@@ -455,6 +456,7 @@ public class WandProps {
         Map.entry(Flag.STAIRSLAB, EnumSet.allOf(Mode.class)),  // All modes
         Map.entry(Flag.RFILLED, EnumSet.of(Mode.FILL)),
         Map.entry(Flag.TARGET_AIR, EnumSet.of(Mode.ROW_COL, Mode.GRID, Mode.COPY, Mode.PASTE, Mode.BOX, Mode.ROCK, Mode.LINE, Mode.CIRCLE, Mode.FILL, Mode.SPHERE)),
+        Map.entry(Flag.BACKPACK_MAGIC_BAGS, EnumSet.noneOf(Mode.class)),  // Tools menu setting, not mode-specific
         Map.entry(Flag.CLEAR_P1, EnumSet.of(Mode.ROW_COL, Mode.FILL, Mode.AREA, Mode.GRID, Mode.LINE, Mode.CIRCLE, Mode.BOX, Mode.VEIN, Mode.SPHERE, Mode.ROCK, Mode.COPY, Mode.PASTE))  // All pin-capable modes
     );
 

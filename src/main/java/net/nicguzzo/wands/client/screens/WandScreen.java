@@ -108,6 +108,9 @@ public class WandScreen extends Screen {
     Btn handbookButton;
     Btn modeHelpButton;
     Btn configButton;
+    Btn backpackButton;
+    CycleToggle<Boolean> backpackMagicBagsToggle;
+    boolean backpackExpanded = false;
 
     // Mode Options Section
     CycleToggle<WandProps.Action> actionCycle;
@@ -491,6 +494,28 @@ public class WandScreen extends Screen {
         handbookButton.withTooltip(Compat.translatable("screen.wands.handbook"), Compat.translatable("tooltip.wands.handbook"));
         section.add(handbookButton);
 
+        // Backpack entry (Sophisticated Backpacks): expands to show its settings
+        if (WandsMod.has_sophisticated_backpacks) {
+            backpackButton = new Btn(0, 0, CONTENT_WIDTH, 14, backpackLabel(), (mouseX, mouseY) -> {
+                backpackExpanded = !backpackExpanded;
+                updateBackpackWidgets();
+            });
+            backpackButton.withTooltip(Compat.translatable("screen.wands.backpack"), Compat.translatable("tooltip.wands.backpack"));
+            section.add(backpackButton);
+
+            backpackMagicBagsToggle = CycleToggle.ofBoolean(Compat.translatable("screen.wands.access_magic_bags"),
+                () -> WandProps.getFlag(getPlayerHeldWand(), WandProps.Flag.BACKPACK_MAGIC_BAGS),
+                value -> {
+                    ItemStack actualWand = getPlayerHeldWand();
+                    WandProps.setFlag(actualWand, WandProps.Flag.BACKPACK_MAGIC_BAGS, value);
+                    syncWand(actualWand);
+                });
+            backpackMagicBagsToggle.width = CONTENT_WIDTH;
+            backpackMagicBagsToggle.withTooltip(Compat.translatable("screen.wands.access_magic_bags"), Compat.translatable("tooltip.wands.access_magic_bags"));
+            section.add(backpackMagicBagsToggle);
+            updateBackpackWidgets();
+        }
+
         // Config button - text button with "..."
         if (WandsMod.platform != 2) {
             Screen parent = this;
@@ -506,6 +531,16 @@ public class WandScreen extends Screen {
         }
 
         return section;
+    }
+
+    private Component backpackLabel() {
+        return Compat.translatable("screen.wands.backpack").copy().append(backpackExpanded ? " ▾" : " ▸");
+    }
+
+    private void updateBackpackWidgets() {
+        backpackButton.labelText = backpackLabel();
+        backpackButton.selected = backpackExpanded;
+        backpackMagicBagsToggle.visible = backpackExpanded;
     }
 
     private Section createModeOptionsSection(int layoutColWidth, int spinnerHeight) {
