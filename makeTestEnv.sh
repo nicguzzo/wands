@@ -481,15 +481,11 @@ else
     echo ">>> Bootstrapping environments for player: $PLAYER_NAME using $CMD_LAUNCHER"
 fi
 
-INSTANCE_COUNT=$(jq '. | length' "$INSTANCES_FILE")
-
-for (( i=0; i<$INSTANCE_COUNT; i++ )); do
-    NAME=$(jq -r ".[$i].name" "$INSTANCES_FILE")
-    INSTANCE_DIR=$(jq -r ".[$i].instance_dir // \"instances\"" "$INSTANCES_FILE")
-    WITH_GUEST=$(jq -r "if .[$i].with_guest == null then true else .[$i].with_guest end" "$INSTANCES_FILE")
-    GAME_VER=$(jq -r ".[$i].game_version" "$INSTANCES_FILE")
-    LOADER=$(jq -r ".[$i].loader" "$INSTANCES_FILE")
-    JAR_DIR=$(jq -r ".[$i].jar_dir" "$INSTANCES_FILE")
+# Read the basic fields of every instance with a single jq call (process spawns are
+# very slow on Windows). Fields are tab separated; none may be empty.
+i=-1
+while IFS=$'\t' read -r -u 3 NAME INSTANCE_DIR WITH_GUEST GAME_VER LOADER JAR_DIR; do
+    i=$((i+1))
 
     if [ "$MOD_COMPAT_ONLY" = true ] && [ "$INSTANCE_DIR" != "mod_compat_instances" ]; then
         continue
@@ -742,6 +738,13 @@ EOF
         fi
     fi
 
-done
+done 3< <(jq -r '.[] | [
+    (.name // "null"),
+    (.instance_dir // "instances"),
+    (if .with_guest == null then true else .with_guest end | tostring),
+    (.game_version // "null"),
+    (.loader // "null"),
+    (.jar_dir // "null")
+] | @tsv' "$INSTANCES_FILE" | tr -d '\r')
 
 echo -e "\n>>> Test environment setup complete!"
