@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.4
+
+### New features
+- **Sophisticated Backpacks on more versions** — backpack material support now covers 1.20.1 Forge and 1.21.11, 26.1.2, 26.2 and 26.3 NeoForge, in addition to 1.21.1 NeoForge
+- **Magic bags inside backpacks** — wands can take blocks from magic bags stored inside Sophisticated Backpacks. Turn it on or off per wand with **Access magic bags** under Tools → Backpack in the wand menu (on by default; the Backpack entry only appears when Sophisticated Backpacks is installed)
+- **Faster test environment updates** — `makeTestEnv.sh --update-only` copies a freshly built jar into existing test instances without downloading anything; `--help` lists all options
+
+### Bug fixes
+- Fixed the block in your offhand being used up while the same block was still available in your inventory, backpacks or linked storage. Materials now come from the inventory first, then backpacks and linked storage, and the offhand last
+
 ## 3.3.3
 
 ### Bug fix
