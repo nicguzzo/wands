@@ -52,6 +52,15 @@ stonecutter {
 }
 
 gradle.beforeProject {
+    if (name == "26.4-fabric") {
+        // The Loom bundled with Modstitch cannot parse Mojang's patched LWJGL version.
+        buildscript.configurations.named("classpath") {
+            resolutionStrategy.force(
+                "fabric-loom:fabric-loom.gradle.plugin:1.19.7",
+                "net.fabricmc:fabric-loom:1.19.7",
+            )
+        }
+    }
     val gitDir = rootDir.resolve(".git")
     if (gitDir.exists() && gitDir.isDirectory) {
         val hooksDir = gitDir.resolve("hooks")
