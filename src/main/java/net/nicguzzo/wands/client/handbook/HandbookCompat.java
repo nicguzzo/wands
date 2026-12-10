@@ -4,10 +4,18 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
-//? if >= 1.21.11 {
+//? if >= 26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///? } else if >= 1.21.11 {
 import net.minecraft.client.renderer.RenderPipelines;
 //? }
+//? if >= 26.4 {
+/*import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+*///? } else {
 import net.minecraft.client.renderer.texture.DynamicTexture;
+//? }
 import net.nicguzzo.wands.compat.Compat;
 import net.nicguzzo.wands.compat.RcId;
 //? if < 26.3 {
@@ -43,16 +51,54 @@ public final class HandbookCompat {
         return (code == null || code.isEmpty()) ? "en_us" : code.toLowerCase(java.util.Locale.ROOT);
     }
 
-    public static DynamicTexture createDynamicTexture(String label, NativeImage image) {
-        //? if >= 1.21.11 {
-        return new DynamicTexture(() -> label, image);
-        //? } else {
-        /*return new DynamicTexture(image);
-        *///? }
-    }
+    public static final class DynamicHandbookTexture implements AutoCloseable {
+        //? if >= 26.4 {
+        /*private final TextureResources texture;
+        private final NativeImage image;
+        *///? } else {
+        private final DynamicTexture texture;
+        //? }
 
-    public static void registerDynamicTexture(RcId id, DynamicTexture texture) {
-        Minecraft.getInstance().getTextureManager().register(id.id(), texture);
+        public DynamicHandbookTexture(String label, NativeImage image) {
+            //? if >= 26.4 {
+            /*this.image = image;
+            texture = TextureResources.from2dImage(() -> label, image);
+            *///? } else if >= 1.21.11 {
+            texture = new DynamicTexture(() -> label, image);
+            //? } else {
+            /*texture = new DynamicTexture(image);
+            *///? }
+        }
+
+        public void upload() {
+            //? if >= 26.4 {
+            /*image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
+            *///? } else {
+            texture.upload();
+            //? }
+        }
+
+        public void register(RcId id) {
+            var manager = Minecraft.getInstance().getTextureManager();
+            //? if >= 26.4 {
+            /*manager.registerProvider(id.id(), new ExternalTextureProvider(texture));
+            *///? } else {
+            manager.register(id.id(), texture);
+            //? }
+        }
+
+        @Override
+        public void close() {
+            //? if >= 26.4 {
+            /*try {
+                texture.close();
+            } finally {
+                image.close();
+            }
+            *///? } else {
+            texture.close();
+            //? }
+        }
     }
 
     public static void releaseDynamicTexture(RcId id) {
@@ -77,7 +123,9 @@ public final class HandbookCompat {
                                   int x, int y, int drawW, int drawH,
                                   float u, float v, int uWidth, int vHeight,
                                   int texW, int texH) {
-        //? if >= 1.21.11 {
+        //? if >= 26.4 {
+        /*gui.blit(GuiPipeline.TEXTURED, tx.id(), x, y, u, v, drawW, drawH, uWidth, vHeight, texW, texH);
+        *///? } else if >= 1.21.11 {
         gui.blit(RenderPipelines.GUI_TEXTURED, tx.id(), x, y, u, v, drawW, drawH, uWidth, vHeight, texW, texH);
         //? } else {
         /*gui.blit(tx.id(), x, y, drawW, drawH, u, v, uWidth, vHeight, texW, texH);
@@ -124,7 +172,7 @@ public final class HandbookCompat {
         } else {
             GLFW.glfwSetCursor(window, 0);
         }
-        //? } else {
+        //? } else if < 26.4 {
         /*if (hand) {
             com.mojang.blaze3d.platform.cursor.CursorTypes.POINTING_HAND.select();
         } else {
@@ -140,7 +188,7 @@ public final class HandbookCompat {
             GLFW.glfwDestroyCursor(handCursorHandle);
             handCursorHandle = 0;
         }
-        //? } else {
+        //? } else if < 26.4 {
         /*com.mojang.blaze3d.platform.cursor.CursorTypes.ARROW.select();
         *///? }
     }

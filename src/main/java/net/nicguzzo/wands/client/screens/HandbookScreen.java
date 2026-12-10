@@ -364,7 +364,18 @@ public class HandbookScreen extends Screen {
 
     // ===== Rendering =====
 
-    //?if >= 26.1 {
+    //?if >= 26.4 {
+    /*@Override
+    public void extractBackground(GuiGraphicsExtractor gui) {
+        renderBookBody(gui, gui.mouseX(), gui.mouseY());
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor gui) {
+        super.extractRenderState(gui);
+        renderDeferredTooltip(gui);
+    }
+    *///?} else if >= 26.1 {
     @Override
     public void extractBackground(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
         renderBookBody(gui, mouseX, mouseY);
@@ -413,7 +424,7 @@ public class HandbookScreen extends Screen {
         if (book == null || book.chapters.isEmpty()) {
             String err = "Handbook content not found.";
             gui.text(this.font, err, bookX + LEFT_PAGE_OFFSET_X, bookY + PAGE_TOP_OFFSET_Y, COLOR_BODY, false);
-            updateCursor(mouseX, mouseY);
+            updateCursor(gui, mouseX, mouseY);
             return;
         }
 
@@ -436,7 +447,7 @@ public class HandbookScreen extends Screen {
             renderFooter(gui, ch, spread, mouseX, mouseY);
         }
 
-        updateCursor(mouseX, mouseY);
+        updateCursor(gui, mouseX, mouseY);
     }
 
     private void renderDeferredTooltip(GuiGraphicsExtractor gui) {
@@ -934,7 +945,7 @@ public class HandbookScreen extends Screen {
         }
     }
 
-    private void updateCursor(int mouseX, int mouseY) {
+    private void updateCursor(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         boolean overInteractive = false;
         for (HitAction act : hitActions) {
             if (act.contains(mouseX, mouseY)) {
@@ -942,10 +953,16 @@ public class HandbookScreen extends Screen {
                 break;
             }
         }
+        //?if >= 26.4 {
+        /*if (overInteractive) {
+            gui.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.POINTING_HAND);
+        }
+        *///?} else {
         if (overInteractive != cursorIsHand) {
             cursorIsHand = overInteractive;
             HandbookCompat.setHandCursor(overInteractive);
         }
+        //?}
     }
 
     // ===== Input Handling =====

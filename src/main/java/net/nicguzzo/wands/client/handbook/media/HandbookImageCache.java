@@ -3,11 +3,11 @@ package net.nicguzzo.wands.client.handbook.media;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.nicguzzo.wands.WandsMod;
 import net.nicguzzo.wands.client.handbook.HandbookCompat;
+import net.nicguzzo.wands.client.handbook.HandbookCompat.DynamicHandbookTexture;
 import net.nicguzzo.wands.compat.RcId;
 
 import java.io.IOException;
@@ -40,7 +40,7 @@ public final class HandbookImageCache {
         final int width;
         final int height;
         final WebPDecoder.DecodedImage webp; // null for native PNG
-        final DynamicTexture dynamicTexture; // null for native PNG
+        final DynamicHandbookTexture dynamicTexture; // null for native PNG
         final NativeImage nativeImage;       // null for native PNG
         int currentFrame = 0;
         long startTimeMs;
@@ -48,7 +48,7 @@ public final class HandbookImageCache {
         long pausedElapsedMs = 0;
 
         CachedImage(RcId renderId, int width, int height,
-                    WebPDecoder.DecodedImage webp, DynamicTexture dynamicTexture, NativeImage nativeImage) {
+                    WebPDecoder.DecodedImage webp, DynamicHandbookTexture dynamicTexture, NativeImage nativeImage) {
             this.renderId = renderId;
             this.width = width;
             this.height = height;
@@ -224,10 +224,21 @@ public final class HandbookImageCache {
                 NativeImage nativeImg = new NativeImage(decoded.width, decoded.height, false);
                 String dynPath = "handbook_dyn/" + (dynamicCounter++);
                 RcId dynId = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, dynPath);
-                DynamicTexture dynTex = HandbookCompat.createDynamicTexture("wands_" + dynPath, nativeImg);
-                CachedImage entry = new CachedImage(dynId, decoded.width, decoded.height, decoded, dynTex, nativeImg);
-                entry.uploadFrame(decoded.frames.get(0).argb);
-                HandbookCompat.registerDynamicTexture(dynId, dynTex);
+                DynamicHandbookTexture dynTex = null;
+                CachedImage entry;
+                try {
+                    dynTex = new DynamicHandbookTexture("wands_" + dynPath, nativeImg);
+                    entry = new CachedImage(dynId, decoded.width, decoded.height, decoded, dynTex, nativeImg);
+                    entry.uploadFrame(decoded.frames.get(0).argb);
+                    dynTex.register(dynId);
+                } catch (RuntimeException failure) {
+                    if (dynTex == null) {
+                        nativeImg.close();
+                    } else {
+                        dynTex.close();
+                    }
+                    throw failure;
+                }
                 cache.put(key, entry);
                 dimCache.put(key, new ImageDimensions(decoded.width, decoded.height, decoded.isAnimated()));
                 return entry;
