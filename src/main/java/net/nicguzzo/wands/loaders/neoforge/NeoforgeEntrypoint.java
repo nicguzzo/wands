@@ -16,12 +16,17 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+//?if >= 26.4 {
+/^import net.neoforged.neoforge.client.registries.DeferredClientRegister;
+^///?} else {
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+//?}
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -52,10 +57,10 @@ public class NeoforgeEntrypoint {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(WandsMod.MOD_ID);
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, WandsMod.MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, "wands");
-    public static final Supplier<MenuType<WandToolsMenu>> WAND_TOOLS_MENU_TYPE = MENUS.register("wand_tools_menu", () -> IMenuTypeExtension.create(WandToolsMenu::new));
-    public static final Supplier<MenuType<MagicBagMenu>> MAGIC_BAG_MENU_TYPE = MENUS.register("magic_bag_menu", () -> IMenuTypeExtension.create(MagicBagMenu::new));
-    public static final Supplier<MenuType<PaletteMenu>> PALETTE_MENU_TYPE = MENUS.register("palette_menu", () -> IMenuTypeExtension.create(PaletteMenu::new));
-    public static final Supplier<MenuType<BlueprintMenu>> BLUEPRINT_MENU_TYPE = MENUS.register("blueprint_menu", () -> IMenuTypeExtension.create(BlueprintMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<WandToolsMenu>> WAND_TOOLS_MENU_TYPE = MENUS.register("wand_tools_menu", () -> IMenuTypeExtension.create(WandToolsMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<MagicBagMenu>> MAGIC_BAG_MENU_TYPE = MENUS.register("magic_bag_menu", () -> IMenuTypeExtension.create(MagicBagMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<PaletteMenu>> PALETTE_MENU_TYPE = MENUS.register("palette_menu", () -> IMenuTypeExtension.create(PaletteMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<BlueprintMenu>> BLUEPRINT_MENU_TYPE = MENUS.register("blueprint_menu", () -> IMenuTypeExtension.create(BlueprintMenu::new));
 
 
      public static final Supplier<WandItem> WOODEN_WAND_ITEM = ITEMS.register(WandsMod.wooden_wand_str,
@@ -189,7 +194,16 @@ public class NeoforgeEntrypoint {
     // The common event subscriber is inspected even on a dedicated server.
     private static final class ClientEvents {
         static void register(IEventBus modBus) {
+            //?if >= 26.4 {
+            /^var screens = new DeferredClientRegister.MenuScreen(WandsMod.MOD_ID);
+            screens.registerScreen(WAND_TOOLS_MENU_TYPE, WandToolScreen::new);
+            screens.registerScreen(MAGIC_BAG_MENU_TYPE, MagicBagScreen::new);
+            screens.registerScreen(PALETTE_MENU_TYPE, PaletteScreen::new);
+            screens.registerScreen(BLUEPRINT_MENU_TYPE, BlueprintScreen::new);
+            screens.register(modBus);
+            ^///?} else {
             modBus.addListener(ClientEvents::registerScreens);
+            //?}
             modBus.addListener(ClientEvents::registerKeyMappings);
             modBus.addListener(ClientEvents::onClientSetup);
         }
@@ -199,12 +213,14 @@ public class NeoforgeEntrypoint {
             WandsModClient.keys.forEach((km, v) -> event.register(km));
         }
 
+        //?if < 26.4 {
         private static void registerScreens(RegisterMenuScreensEvent event) {
             event.register(WAND_TOOLS_MENU_TYPE.get(), WandToolScreen::new);
             event.register(MAGIC_BAG_MENU_TYPE.get(), MagicBagScreen::new);
             event.register(PALETTE_MENU_TYPE.get(), PaletteScreen::new);
             event.register(BLUEPRINT_MENU_TYPE.get(), BlueprintScreen::new);
         }
+        //?}
 
         private static void onClientSetup(FMLClientSetupEvent event) {
             event.enqueueWork(WandsModClient::initialize);

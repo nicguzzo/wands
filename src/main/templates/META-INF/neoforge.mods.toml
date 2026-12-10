@@ -13,6 +13,7 @@ license = "${mod_license}"
 [[dependencies.${mod_id}]]
     modId = "neoforge"
     type = "required"
+    ${neoforge_version_constraint}
     ordering = "NONE"
     side = "BOTH"
 
@@ -21,6 +22,7 @@ ${claim_dependencies}
 [[dependencies.${mod_id}]]
     modId = "minecraft"
     type = "required"
+    ${neoforge_minecraft_constraint}
 
 [[dependencies.${mod_id}]]
     modId = "cloth_config"
