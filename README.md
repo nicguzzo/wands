@@ -8,7 +8,7 @@ Powerful building, mining, and terraforming tools for Minecraft.
 
 **Supported platforms:** Forge (1.20.1) · Fabric (1.20.1, 1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) · NeoForge (1.21.1, 1.21.11, 26.1.2, 26.2, 26.3, 26.4) · Quilt (via Fabric)
 
-**Minecraft 26.4:** Build the Fabric and NeoForge targets with `./gradlew :26.4-fabric:build :26.4-neoforge:build`. Fabric uses Loader 0.20.1 and Fabric API 0.169.3+26.4. NeoForge uses 26.4.0.16-beta. Both targets use Cloth Config 26.4.162.
+**Minecraft 26.4:** Build the Fabric and NeoForge targets with `./gradlew :26.4-fabric:build :26.4-neoforge:build`. Fabric uses Loader 0.20.1 and Fabric API 0.169.3+26.4.1. NeoForge uses 26.4.0.21-beta. Both targets use Cloth Config 26.4.162.
 
 ## Shader Note
 
