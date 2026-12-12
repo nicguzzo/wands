@@ -17,11 +17,12 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 //?if >= 26.4 {
-/^import net.neoforged.neoforge.client.registries.DeferredClientRegister;
+/^import net.neoforged.neoforge.client.event.RenderHudEvent.Post;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 ^///?} else {
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent.Post;
 //?}
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
@@ -196,7 +197,7 @@ public class NeoforgeEntrypoint {
     private static final class ClientEvents {
         static void register(IEventBus modBus) {
             //?if >= 26.4 {
-            /^var screens = new DeferredClientRegister.MenuScreen(WandsMod.MOD_ID);
+            /^var screens = DependentDeferredRegister.createMenuScreens(WandsMod.MOD_ID);
             screens.registerScreen(WAND_TOOLS_MENU_TYPE, WandToolScreen::new);
             screens.registerScreen(MAGIC_BAG_MENU_TYPE, MagicBagScreen::new);
             screens.registerScreen(PALETTE_MENU_TYPE, PaletteScreen::new);
@@ -232,7 +233,7 @@ public class NeoforgeEntrypoint {
                 }
 
                 @SubscribeEvent
-                public void onRenderHud(RenderGuiEvent.Post e) {
+                public void onRenderHud(Post e) {
                     WandsModClient.render_hud(e.getGuiGraphics());
                 }
             });

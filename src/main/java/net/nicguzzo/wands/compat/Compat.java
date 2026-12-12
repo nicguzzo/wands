@@ -230,17 +230,19 @@ public class Compat {
                     return null;
                 },
                 net.minecraft.network.chat.Component.literal("")
+            //? if >=26.4 {
+            /^) {
+                @Override
+                public void writeClientSideData(ServerPlayer player, AbstractContainerMenu menu,
+                                                net.minecraft.network.RegistryFriendlyByteBuf buffer) {
+                    buffer.writeNbt(ItemStack_save(item, player.level()));
+                }
+            };
+            player.openMenu(provider);
+            ^///?} else {
             );
-            player.openMenu(provider, buf -> {
-                //? if >= 1.21.11 {
-                    ProblemReporter.Collector reporter = new ProblemReporter.Collector();
-                    TagValueOutput tvo=TagValueOutput.createWithContext(reporter,player.level().registryAccess());
-                    tvo.store(ItemStack.MAP_CODEC,item);
-                    buf.writeNbt(tvo.buildResult());
-                //?}else{
-                    /^buf.writeNbt(item.saveOptional(player.level().registryAccess()));
-                ^///?}
-            });
+            player.openMenu(provider, buf -> buf.writeNbt(ItemStack_save(item, player.level())));
+            //?}
         *///?}
         //?if fabric && < 1.21{
             /*ExtendedScreenHandlerFactory factory = new ExtendedScreenHandlerFactory() {
