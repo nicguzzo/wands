@@ -319,30 +319,40 @@ public class WandGameTests implements FabricGameTest {
     public void shulkerMaterialPriority(GameTestHelper test) {
         var player = player(test, GameType.SURVIVAL);
         var wand = new Wand();
+        wand.p1_state = Blocks.STONE.defaultBlockState();
         var shulker = new ItemStack(Items.SHULKER_BOX);
         List<ItemStack> slots = new ArrayList<>(java.util.Collections.nCopies(27, ItemStack.EMPTY));
         slots.set(5, new ItemStack(Items.GOLD_INGOT));
         slots.set(26, new ItemStack(Items.STONE, 2));
-        shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(slots));
+        var initialContents = ItemContainerContents.fromItems(slots);
+        shulker.set(DataComponents.CONTAINER, initialContents);
         player.setItemInHand(InteractionHand.OFF_HAND, shulker);
         player.getInventory().setItem(2, new ItemStack(Items.STONE, 7));
-        var stack = player.getMainHandItem();
-        WandProps.setMode(stack, WandProps.Mode.FILL);
-        WandProps.setAction(stack, WandProps.Action.PLACE);
-        var pos = test.absolutePos(target);
+
         test.setBlock(target, Blocks.AIR);
-        wand.setP1(pos);
-        wand.setP2(pos);
-        wand.p1_state = Blocks.STONE.defaultBlockState();
-        wand.do_or_preview(player, test.getLevel(), Blocks.STONE.defaultBlockState(), pos, Direction.UP,
-                Vec3.atCenterOf(pos), stack, (WandItem) stack.getItem(), false);
+        fill(test, player, wand, WandProps.Action.PLACE);
         test.assertBlockPresent(Blocks.STONE, target);
-        var actual = Compat.get_shulker_contents(shulker);
-        test.assertTrue(actual.get(0).isEmpty() && actual.get(5).is(Items.GOLD_INGOT)
-                && actual.get(26).getCount() == 1 && actual.get(26).is(Items.STONE), "Wrong shulker slot");
-        test.assertTrue(player.getInventory().getItem(2).getCount() == 7, "Loose stone was consumed first");
+        var looseStone = player.getInventory().getItem(2);
+        test.assertTrue(looseStone.is(Items.STONE) && looseStone.getCount() == 6,
+                "Placement should spend one loose stone first");
+        test.assertTrue(initialContents.equals(player.getOffhandItem().get(DataComponents.CONTAINER)),
+                "Placement with loose stone should leave all shulker slots unchanged");
         var count = wand.block_accounting.get(Items.STONE);
         test.assertTrue(count.needed == 1 && count.in_player == 9, "Incorrect material availability");
+
+        player.getInventory().setItem(2, ItemStack.EMPTY);
+        var fallbackWand = new Wand();
+        fallbackWand.p1_state = Blocks.STONE.defaultBlockState();
+        test.setBlock(target, Blocks.AIR);
+        fill(test, player, fallbackWand, WandProps.Action.PLACE);
+        test.assertBlockPresent(Blocks.STONE, target);
+        slots.set(26, new ItemStack(Items.STONE));
+        test.assertTrue(ItemContainerContents.fromItems(slots).equals(player.getOffhandItem().get(DataComponents.CONTAINER)),
+                "Placement without loose stone should spend one stone from shulker slot 26 only");
+        test.assertTrue(player.getInventory().getItem(2).isEmpty(), "Placement should leave the loose stone slot empty");
+        var fallbackCount = fallbackWand.block_accounting.get(Items.STONE);
+        test.assertTrue(fallbackCount.needed == 1 && fallbackCount.in_player == 2,
+                "Incorrect material availability with only shulker stone");
         test.succeed();
     }
 
@@ -437,7 +447,8 @@ public class WandGameTests implements FabricGameTest {
         test.setBlock(blastTarget, Blocks.DIRT);
         Networking.ReceivePosPacket(player, Direction.UP, true, false, pos, null, Vec3.atCenterOf(pos), 0);
         test.assertBlockPresent(Blocks.DIRT, blastTarget);
-        test.assertTrue(player.getInventory().getItem(2).getCount() == 1, "A shortfall spent TNT");
+        var looseTnt = player.getInventory().getItem(2);
+        test.assertTrue(looseTnt.is(Items.TNT) && looseTnt.getCount() == 1, "A shortfall spent TNT");
 
         var shulker = new ItemStack(Items.SHULKER_BOX);
         var supplies = new ArrayList<>(java.util.Collections.nCopies(27, ItemStack.EMPTY));
@@ -446,15 +457,18 @@ public class WandGameTests implements FabricGameTest {
         player.setItemInHand(InteractionHand.OFF_HAND, shulker);
         Networking.ReceivePosPacket(player, Direction.UP, true, false, pos, null, Vec3.atCenterOf(pos), 0);
         test.assertBlockPresent(Blocks.AIR, blastTarget);
-        test.assertTrue(Compat.get_shulker_contents(shulker).get(0).isEmpty()
-                && player.getInventory().getItem(2).getCount() == 1,
-                "Radius five should spend two TNT from the offhand shulker first");
+        test.assertTrue(player.getInventory().getItem(2).isEmpty(), "Radius five should spend the loose TNT first");
+        supplies.set(0, new ItemStack(Items.TNT));
+        test.assertTrue(ItemContainerContents.fromItems(supplies).equals(player.getOffhandItem().get(DataComponents.CONTAINER)),
+                "Radius five should spend one TNT from the offhand shulker after the loose TNT");
 
         WandProps.setVal(stack, WandProps.Value.BLASTRAD, 4);
         test.setBlock(blastTarget, Blocks.DIRT);
         Networking.ReceivePosPacket(player, Direction.UP, true, false, pos, null, Vec3.atCenterOf(pos), 0);
         test.assertBlockPresent(Blocks.AIR, blastTarget);
-        test.assertTrue(player.getInventory().getItem(2).isEmpty(), "Radius four should spend one TNT");
+        test.assertTrue(ItemContainerContents.EMPTY.equals(player.getOffhandItem().get(DataComponents.CONTAINER))
+                && player.getInventory().getItem(2).isEmpty(),
+                "Radius four should spend the last TNT from the offhand shulker");
         test.succeed();
     }
 
