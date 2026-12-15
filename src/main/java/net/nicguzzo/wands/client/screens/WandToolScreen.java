@@ -118,8 +118,10 @@ public class WandToolScreen extends AbstractContainerScreen<WandToolsMenu> {
 
         // Instruction text below title
         int instructionY = topPos + titleLabelY + font.lineHeight + 16;
-        gui.text(font, "Click an inventory slot to have ", leftPos + titleLabelX, instructionY, Compat.DARK_GRAY, false);
-        gui.text(font, "the wand use a tool in that slot", leftPos + titleLabelX, instructionY + font.lineHeight, Compat.DARK_GRAY, false);
+        String[] instructionLines = Compat.translatable("screen.wands.tool_screen.instruction").getString().split("\n", -1);
+        for (int i = 0; i < instructionLines.length; i++) {
+            gui.text(font, instructionLines[i], leftPos + titleLabelX, instructionY + i * font.lineHeight, Compat.DARK_GRAY, false);
+        }
 
         // Hand cursor over inventory slots
         boolean shouldBeHand = isOverInventorySlot(mouseX, mouseY);

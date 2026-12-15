@@ -77,12 +77,12 @@ public class CopyMode extends WandMode {
                     Networking.SendPlayerData(serverPlayer, wand.player_data);
                 }
                 if (!WandsMod.config.disable_info_messages) {
-                    Compat.displayClientMessage(wand.player, Compat.literal("Copied: " + cp + " blocks"), false);
+                    Compat.displayClientMessage(wand.player, Compat.translatable("wands.message.copied_blocks", cp), false);
                 }
             }
         } else {
             if (!isClient) {
-                Compat.displayClientMessage(wand.player, Compat.literal("Copy limit reached"), false);
+                Compat.displayClientMessage(wand.player, Compat.translatable("wands.message.copy_limit_reached"), false);
             }
         }
     }

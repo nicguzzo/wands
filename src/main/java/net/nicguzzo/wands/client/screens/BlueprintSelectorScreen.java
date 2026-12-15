@@ -129,7 +129,9 @@ public class BlueprintSelectorScreen extends Screen {
 
     private void refreshRows(Player player, int copyCount, boolean requestIds) {
         rows.clear();
-        String copySub = copyCount > 0 ? (copyCount + " blocks copied in memory") : "Empty (use Copy mode first)";
+        String copySub = copyCount > 0
+                ? Compat.translatable("screen.wands.blueprint_selector.in_memory_count", copyCount).getString()
+                : Compat.translatable("screen.wands.blueprint_selector.in_memory_empty").getString();
         rows.add(new SelectorRow("", Compat.translatable("screen.wands.blueprint.in_memory").getString(), copySub, new ItemStack(Items.PAPER), false));
 
         if (player != null) {
@@ -146,10 +148,12 @@ public class BlueprintSelectorScreen extends Screen {
                 }
                 int count = BlueprintItem.getTotalBlockCount(e.stack);
                 int[] sz = BlueprintItem.getDimensions(e.stack);
-                String loc = e.inShulker ? " [Shulker]" : (e.invSlot == -1 ? " [Offhand]" : "");
+                String loc = e.inShulker
+                        ? Compat.translatable("screen.wands.blueprint_selector.location.shulker").getString()
+                        : (e.invSlot == -1 ? Compat.translatable("screen.wands.blueprint_selector.location.offhand").getString() : "");
                 String sub = count > 0
-                        ? (count + " blocks (" + sz[0] + "x" + sz[1] + "x" + sz[2] + ")" + loc)
-                        : ("Empty blueprint" + loc);
+                        ? Compat.translatable("screen.wands.blueprint_selector.blueprint_info", count, sz[0], sz[1], sz[2], loc).getString()
+                        : (Compat.translatable("screen.wands.blueprint_selector.empty_blueprint").getString() + loc);
                 rows.add(new SelectorRow(e.id, name, sub, e.stack, true));
             }
             if (missingIds && requestIds) {

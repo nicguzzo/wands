@@ -115,7 +115,7 @@ public class PaletteItem extends Item {
         }
         addLine.accept(Compat.translatable("key.wands.wand_mode").append(Compat.literal(": ")).append(getModeName(stack)).withStyle(ChatFormatting.GRAY));
         boolean rotate = Compat.getBoolean(tag,"rotate").orElse(false);
-        addLine.accept(Compat.translatable("tooltip.wands.palette.rotate").append(Compat.literal(": " + (rotate ? "On" : "Off"))).withStyle(ChatFormatting.GRAY));
+        addLine.accept(Compat.translatable("tooltip.wands.palette.rotate").append(Compat.literal(": ")).append(Compat.translatable(rotate ? "wands.toggle.on" : "wands.toggle.off")).withStyle(ChatFormatting.GRAY));
     }
 
 

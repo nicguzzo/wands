@@ -62,17 +62,18 @@ public class CycleToggle<T> extends Wdgt {
      * Create a boolean toggle with default "On"/"Off" labels.
      */
     public static CycleToggle<Boolean> ofBoolean(Component label, Supplier<Boolean> getter, Consumer<Boolean> setter) {
-        return ofBoolean(label, getter, setter, "On", "Off");
+        return ofBoolean(label, getter, setter,
+            Compat.translatable("wands.toggle.on"), Compat.translatable("wands.toggle.off"));
     }
 
     /**
      * Create a boolean toggle with custom labels.
      */
     public static CycleToggle<Boolean> ofBoolean(Component label, Supplier<Boolean> getter, Consumer<Boolean> setter,
-                                                  String trueLabel, String falseLabel) {
+                                                  Component trueLabel, Component falseLabel) {
         return new CycleToggle<>(label,
             new Boolean[]{true, false},
-            new Component[]{Compat.literal(trueLabel), Compat.literal(falseLabel)},
+            new Component[]{trueLabel, falseLabel},
             getter, setter);
     }
 

@@ -76,7 +76,7 @@ public class ClientNetworking {
 
 
     static public void ReceiveToastPacket(Player player, boolean no_tool, boolean damaged_tool, String needed_tool ) {
-        String toolsKey = "Shift+" + WandsModClient.getKeyName(WandsMod.WandKeys.MENU);
+        String toolsKey = Compat.translatable("wands.hint.shift", WandsModClient.getKeyName(WandsMod.WandKeys.MENU)).getString();
         if (no_tool) {
             Compat.displayClientMessage(player,Compat.translatable("wands.message.no_tool", toolsKey).withStyle(ChatFormatting.RED),true);
         }

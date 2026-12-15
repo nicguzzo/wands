@@ -84,8 +84,12 @@ public class BlueprintCarouselScreen extends Screen {
         Minecraft client = Minecraft.getInstance();
         int copyCount = (ClientRender.wand != null && ClientRender.wand.copy_paste_buffer != null)
                 ? ClientRender.wand.copy_paste_buffer.size() : 0;
+        String copiedName = Compat.translatable("screen.wands.blueprint_carousel.copied_buffer").getString();
+        String emptyInfo = Compat.translatable("screen.wands.blueprint_carousel.empty").getString();
         if (copyCount > 0) {
-            entries.add(new CarouselEntry("", "Copied Buffer", copyCount + " blks", new ItemStack(Items.PAPER)));
+            entries.add(new CarouselEntry("", copiedName,
+                    Compat.translatable("screen.wands.blueprint_carousel.blks", copyCount).getString(),
+                    new ItemStack(Items.PAPER)));
         }
         if (client.player != null) {
             List<BlueprintEntry> bpList = InventoryManager.findBlueprints(client.player);
@@ -97,12 +101,14 @@ public class BlueprintCarouselScreen extends Screen {
                 }
                 int count = BlueprintItem.getTotalBlockCount(bp.stack);
                 int[] sz = BlueprintItem.getDimensions(bp.stack);
-                String info = count > 0 ? (count + " (" + sz[0] + "x" + sz[1] + "x" + sz[2] + ")") : "Empty";
+                String info = count > 0
+                        ? Compat.translatable("screen.wands.blueprint_carousel.info", count, sz[0], sz[1], sz[2]).getString()
+                        : emptyInfo;
                 entries.add(new CarouselEntry(bp.id, name, info, bp.stack));
             }
         }
         if (entries.isEmpty()) {
-            entries.add(new CarouselEntry("", "Copied Buffer", "Empty", new ItemStack(Items.PAPER)));
+            entries.add(new CarouselEntry("", copiedName, emptyInfo, new ItemStack(Items.PAPER)));
         }
 
         String activeId = ClientRender.wand != null ? ClientRender.wand.getActiveBlueprintId() : "";
@@ -215,7 +221,7 @@ public class BlueprintCarouselScreen extends Screen {
         List<CarouselEntry> list = new ArrayList<>();
         int copyCount = ClientRender.wand.copy_paste_buffer != null ? ClientRender.wand.copy_paste_buffer.size() : 0;
         if (copyCount > 0) {
-            list.add(new CarouselEntry("", "Copied Buffer (" + copyCount + " blocks)", "", new ItemStack(Items.PAPER)));
+            list.add(new CarouselEntry("", Compat.translatable("screen.wands.blueprint_carousel.copied_buffer_blocks", copyCount).getString(), "", new ItemStack(Items.PAPER)));
         }
         for (BlueprintEntry bp : InventoryManager.findBlueprints(client.player)) {
             if (bp.id.isEmpty()) continue;
@@ -247,7 +253,7 @@ public class BlueprintCarouselScreen extends Screen {
             ClientNetworking.SendWand(wandStack);
         }
         if (client.player != null && !WandsMod.config.disable_info_messages) {
-            Compat.displayClientMessage(client.player, Compat.literal("Blueprint: " + chosen.name), true);
+            Compat.displayClientMessage(client.player, Compat.translatable("wands.message.blueprint_selected", chosen.name), true);
         }
     }
 
@@ -440,7 +446,7 @@ public class BlueprintCarouselScreen extends Screen {
         }
 
         String keyName = WandsModClient.getKeyName(WandsMod.WandKeys.BLUEPRINT);
-        String hint = "Scroll wheel / Arrows  |  Release [" + keyName + "] to select";
+        String hint = Compat.translatable("screen.wands.blueprint_carousel.hint", keyName).getString();
         int hintW = font.width(hint);
         int hintY = cardsY + CARD_H + (panelY + panelH - cardsY - CARD_H - font.lineHeight) / 2;
         gui.text(font, hint, panelX + (panelW - hintW) / 2, hintY, COLOR_HINT_TEXT);

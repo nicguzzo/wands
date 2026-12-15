@@ -422,7 +422,7 @@ public class HandbookScreen extends Screen {
         Compat.blit(gui, TEX_BOOK, bookX, bookY, 0, 0, BOOK_W, BOOK_H, BOOK_W, BOOK_H);
 
         if (book == null || book.chapters.isEmpty()) {
-            String err = "Handbook content not found.";
+            String err = Compat.translatable("handbook.wands.content_not_found").getString();
             gui.text(this.font, err, bookX + LEFT_PAGE_OFFSET_X, bookY + PAGE_TOP_OFFSET_Y, COLOR_BODY, false);
             updateCursor(gui, mouseX, mouseY);
             return;
@@ -660,7 +660,7 @@ public class HandbookScreen extends Screen {
                 boolean drawn = imageCache.render(gui, texId, ix, iy, ie.drawW, ie.drawH);
                 if (!drawn) {
                     gui.fill(ix, iy, ix + ie.drawW, iy + ie.drawH, 0x337A5E3E);
-                    String missing = "[image]";
+                    String missing = Compat.translatable("handbook.wands.missing_image").getString();
                     int mw = this.font.width(missing);
                     gui.text(this.font, missing, ix + (ie.drawW - mw) / 2, iy + (ie.drawH - lineH) / 2, COLOR_MUTED, false);
                 }
@@ -712,7 +712,7 @@ public class HandbookScreen extends Screen {
                     int bx = sx + 1;
                     int by = y - 1;
                     int bh = lineH + 1;
-                    boolean unbound = "Unbound".equalsIgnoreCase(s.text);
+                    boolean unbound = Compat.translatable("handbook.wands.unbound").getString().equalsIgnoreCase(s.text);
                     gui.fill(bx, by, bx + bw, by + bh, COLOR_KEY_BORDER);
                     gui.fill(bx + 1, by + 1, bx + bw - 1, by + bh - 1, COLOR_KEY_BG);
                     gui.fill(bx + 1, by + bh - 2, bx + bw - 1, by + bh - 1, COLOR_KEY_SHADOW);
@@ -830,7 +830,7 @@ public class HandbookScreen extends Screen {
 
         RecipeDef def = book.recipes.get(re.recipeId);
         if (def == null) {
-            String miss = "Missing recipe: " + re.recipeId;
+            String miss = Compat.translatable("handbook.wands.missing_recipe", re.recipeId).getString();
             gui.text(this.font, this.font.plainSubstrByWidth(miss, PAGE_W), pageX, cardY + 24, COLOR_MUTED, false);
             return;
         }

@@ -595,7 +595,7 @@ public class WandScreen extends Screen {
                 WandProps.setVal(actualWand, Value.REACH_DISTANCE, value);
                 syncWand(actualWand);
             })
-            .withValueFormatter(v -> v == 0 ? "Default" : "+" + v);
+            .withValueFormatter(v -> v == 0 ? Compat.translatable("screen.wands.default").getString() : "+" + v);
         reachDistanceSpinner.withTooltip(Compat.translatable("screen.wands.reach_distance"), Compat.translatable("tooltip.wands.reach_distance"));
 
         // Rotation select (GRID and PASTE modes)
@@ -634,7 +634,7 @@ public class WandScreen extends Screen {
                 WandProps.setFlag(actualWand, WandProps.Flag.RFILLED, value);
                 syncWand(actualWand);
             },
-            "Solid", "Hollow");
+            Compat.translatable("screen.wands.solid"), Compat.translatable("screen.wands.hollow"));
         boxFillToggle.width = layoutColWidth;
         boxFillToggle.withTooltip(Compat.translatable("screen.wands.filled"), Compat.translatable("tooltip.wands.filled"));
         boxFillToggle.keybindHint = WandsModClient.getKeyName(WandsMod.WandKeys.FILL);
@@ -674,7 +674,7 @@ public class WandScreen extends Screen {
                 WandProps.setStateMode(actualWand, value ? WandProps.StateMode.APPLY_FLIP : WandProps.StateMode.APPLY);
                 syncWand(actualWand);
             },
-            "Bottom", "Top");
+            Compat.translatable("screen.wands.bottom"), Compat.translatable("screen.wands.top"));
         blockFlipToggle.width = layoutColWidth;
         blockFlipToggle.withTooltips("tooltip.wands.block_flip.bottom", "tooltip.wands.block_flip.top");
 
@@ -716,9 +716,9 @@ public class WandScreen extends Screen {
         // Replace mode cycle - only shown for PLACE action
         Integer[] replaceModeValues = {0, 1, 2};
         Component[] replaceModeLabels = {
-            Compat.literal("None"),
-            Compat.literal("Replaceable"),
-            Compat.literal("All")
+            Compat.translatable("screen.wands.replace_mode.none"),
+            Compat.translatable("screen.wands.replace_mode.replaceable"),
+            Compat.translatable("screen.wands.replace_mode.all")
         };
         replaceModeCycle = new CycleToggle<>(Compat.translatable("screen.wands.replace_blocks"),
             replaceModeValues, replaceModeLabels,
@@ -738,7 +738,7 @@ public class WandScreen extends Screen {
                 ClientRender.wand.drop_on_player = value;
                 ClientNetworking.SendGlobalSettings(value);
             },
-            "player", "block");
+            Compat.translatable("screen.wands.drop_on.player"), Compat.translatable("screen.wands.drop_on.block"));
         dropPositionToggle.width = layoutColWidth;
         dropPositionToggle.withTooltip(Compat.translatable("screen.wands.drop_on"), Compat.translatable("tooltip.wands.drop_on_player"));
 

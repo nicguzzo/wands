@@ -217,7 +217,7 @@ public class WandsMod {
                         if (WandProps.flagAppliesTo(WandProps.Flag.INCSELBLOCK, mode)) {
                             WandProps.toggleFlag(main_stack, WandProps.Flag.INCSELBLOCK);
                             if (!WandsMod.config.disable_info_messages) {
-                                Compat.displayClientMessage(player,Compat.translatable("screen.wands.include_block").append(Compat.literal(": " + (WandProps.getFlag(main_stack, WandProps.Flag.INCSELBLOCK) ? "On" : "Off"))), true);
+                                Compat.displayClientMessage(player,Compat.translatable("screen.wands.include_block").append(Compat.literal(": ")).append(Compat.translatable(WandProps.getFlag(main_stack, WandProps.Flag.INCSELBLOCK) ? "wands.toggle.on" : "wands.toggle.off")), true);
                             }
                         }
                         break;
@@ -225,7 +225,7 @@ public class WandsMod {
                         if (WandProps.flagAppliesTo(WandProps.Flag.DIAGSPREAD, mode)) {
                             WandProps.toggleFlag(main_stack, WandProps.Flag.DIAGSPREAD);
                             if (!WandsMod.config.disable_info_messages) {
-                                Compat.displayClientMessage(player,Compat.translatable("screen.wands.diagonal_spread").append(Compat.literal(": " + (WandProps.getFlag(main_stack, WandProps.Flag.DIAGSPREAD) ? "On" : "Off"))), true);
+                                Compat.displayClientMessage(player,Compat.translatable("screen.wands.diagonal_spread").append(Compat.literal(": ")).append(Compat.translatable(WandProps.getFlag(main_stack, WandProps.Flag.DIAGSPREAD) ? "wands.toggle.on" : "wands.toggle.off")), true);
                             }
                         }
                         break;
@@ -233,7 +233,7 @@ public class WandsMod {
                         WandProps.setStateMode(main_stack, WandProps.StateMode.APPLY);
                         WandProps.toggleFlag(main_stack, WandProps.Flag.STAIRSLAB);
                         if (!WandsMod.config.disable_info_messages) {
-                            Compat.displayClientMessage(player,Compat.translatable("screen.wands.slab_flip").append(Compat.literal(": " + (WandProps.getFlag(main_stack, WandProps.Flag.STAIRSLAB) ? "On" : "Off"))), true);
+                            Compat.displayClientMessage(player,Compat.translatable("screen.wands.slab_flip").append(Compat.literal(": ")).append(Compat.translatable(WandProps.getFlag(main_stack, WandProps.Flag.STAIRSLAB) ? "wands.toggle.on" : "wands.toggle.off")), true);
                         }
                         break;
                     case N_INC:
@@ -361,7 +361,7 @@ public class WandsMod {
                         if (WandProps.flagAppliesTo(invertFlag, mode)) {
                             WandProps.toggleFlag(main_stack, invertFlag);
                             if (!WandsMod.config.disable_info_messages) {
-                                Compat.displayClientMessage(player,Compat.translatable("screen.wands.invert").append(Compat.literal(": " + (WandProps.getFlag(main_stack, invertFlag) ? "On" : "Off"))), true);
+                                Compat.displayClientMessage(player,Compat.translatable("screen.wands.invert").append(Compat.literal(": ")).append(Compat.translatable(WandProps.getFlag(main_stack, invertFlag) ? "wands.toggle.on" : "wands.toggle.off")), true);
                             }
                         }
                         break;
@@ -370,14 +370,14 @@ public class WandsMod {
                             case FILL: {
                                 WandProps.toggleFlag(main_stack, WandProps.Flag.RFILLED);
                                 if (!WandsMod.config.disable_info_messages) {
-                                    Compat.displayClientMessage(player,Compat.translatable("screen.wands.filled").append(Compat.literal(": " + (WandProps.getFlag(main_stack, WandProps.Flag.RFILLED) ? "On" : "Off"))), true);
+                                    Compat.displayClientMessage(player,Compat.translatable("screen.wands.filled").append(Compat.literal(": ")).append(Compat.translatable(WandProps.getFlag(main_stack, WandProps.Flag.RFILLED) ? "wands.toggle.on" : "wands.toggle.off")), true);
                                 }
                             }
                             break;
                             case CIRCLE: {
                                 WandProps.toggleFlag(main_stack, WandProps.Flag.CFILLED);
                                 if (!WandsMod.config.disable_info_messages) {
-                                    Compat.displayClientMessage(player,Compat.translatable("screen.wands.filled_circle").append(Compat.literal(": " + (WandProps.getFlag(main_stack, WandProps.Flag.CFILLED) ? "On" : "Off"))), true);
+                                    Compat.displayClientMessage(player,Compat.translatable("screen.wands.filled_circle").append(Compat.literal(": ")).append(Compat.translatable(WandProps.getFlag(main_stack, WandProps.Flag.CFILLED) ? "wands.toggle.on" : "wands.toggle.off")), true);
                                 }
                             }
                             break;

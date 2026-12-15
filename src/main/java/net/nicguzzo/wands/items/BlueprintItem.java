@@ -119,7 +119,7 @@ public class BlueprintItem extends Item {
         int totalBlocks = getTotalBlockCount(stack);
         if (totalBlocks > 0) {
             int[] size = getDimensions(stack);
-            out.accept(Compat.literal("Blocks: " + totalBlocks + " (" + size[0] + "x" + size[1] + "x" + size[2] + ")").withStyle(ChatFormatting.GRAY));
+            out.accept(Compat.translatable("tooltip.wands.blueprint.blocks", totalBlocks, size[0], size[1], size[2]).withStyle(ChatFormatting.GRAY));
             List<BlockGroup> groups = getBlockGroups(stack);
             int limit = Math.min(groups.size(), 8);
             for (int i = 0; i < limit; i++) {
@@ -133,7 +133,7 @@ public class BlueprintItem extends Item {
                 out.accept(line.withStyle(ChatFormatting.DARK_GRAY));
             }
             if (groups.size() > limit) {
-                out.accept(Compat.literal("  +" + (groups.size() - limit) + " more...").withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_GRAY));
+                out.accept(Compat.translatable("tooltip.wands.blueprint.more", groups.size() - limit).withStyle(ChatFormatting.ITALIC, ChatFormatting.DARK_GRAY));
             }
         } else {
             out.accept(Compat.translatable("item.wands.blueprint.empty").withStyle(ChatFormatting.DARK_GRAY));
@@ -206,9 +206,9 @@ public class BlueprintItem extends Item {
         int count = getTotalBlockCount(stack);
         if (count > 0) {
             int[] sz = getDimensions(stack);
-            return hover + " (" + count + " blks, " + sz[0] + "x" + sz[1] + "x" + sz[2] + ")";
+            return Compat.translatable("item.wands.blueprint.label_with_blocks", hover, count, sz[0], sz[1], sz[2]).getString();
         }
-        return hover + " (Empty)";
+        return Compat.translatable("item.wands.blueprint.label_empty", hover).getString();
     }
 
     public static boolean isEmptyBlueprint(ItemStack stack) {

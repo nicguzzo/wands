@@ -405,7 +405,7 @@ public class WandItem extends Item {
             if (WandProps.flagAppliesTo(flag, mode)) {
                 boolean val = WandProps.getFlag(stack, flag);
                 if (val != flag.get_default()) {
-                    String state = val ? "On" : "Off";
+                    String state = Compat.translatable(val ? "wands.toggle.on" : "wands.toggle.off").getString();
                     addLine.accept(Compat.translatable("screen.wands." + flag.labelKey).append(Compat.literal(": " + state)).withStyle(ChatFormatting.GRAY));
                 }
             }

@@ -169,7 +169,7 @@ public final class HandbookLoader {
                 if (wk != null) {
                     String name = WandsModClient.getKeyName(wk);
                     if (name == null || name.isEmpty() || "key.keyboard.unknown".equalsIgnoreCase(name) || "Not Bound".equalsIgnoreCase(name)) {
-                        return "Unbound";
+                        return Compat.translatable("handbook.wands.unbound").getString();
                     }
                     return name;
                 }

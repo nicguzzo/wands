@@ -341,7 +341,7 @@ public class ModeSelectorScreen extends Screen {
 
         // Hint centered between bottom tile row and panel bottom
         String modeKeyName = getModeKeyName();
-        String hint = "Release [" + modeKeyName + "] to select";
+        String hint = Compat.translatable("screen.wands.mode_selector.hint", modeKeyName).getString();
         int hintW = font.width(hint);
         int hintY = gridY + gridH + (panelY + panelH - gridY - gridH - font.lineHeight) / 2;
         gui.text(font, hint, panelX + (panelW - hintW) / 2, hintY, COLOR_HINT_TEXT);
@@ -478,9 +478,9 @@ public class ModeSelectorScreen extends Screen {
     }
 
     private static String getDisabledReason(WandProps.Mode mode) {
-        if (mode == WandProps.Mode.VEIN) return "Vein mode disabled in config";
-        if (mode == WandProps.Mode.BLAST) return "Blast mode not available";
-        return "Mode disabled";
+        if (mode == WandProps.Mode.VEIN) return Compat.translatable("screen.wands.mode_selector.disabled_vein").getString();
+        if (mode == WandProps.Mode.BLAST) return Compat.translatable("screen.wands.mode_selector.disabled_blast").getString();
+        return Compat.translatable("screen.wands.mode_selector.disabled").getString();
     }
 
     private static void drawBorder(GuiGraphicsExtractor gui, int x, int y, int w, int h, int color) {

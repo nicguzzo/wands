@@ -187,7 +187,7 @@ public class CycleSpinner extends Wdgt {
         if (label != null) {
             labelWidth = font.width(label.getString() + " ");
         }
-        int maxValWidth = font.width("Off");
+        int maxValWidth = font.width(Compat.translatable("wands.toggle.off").getString());
         if (val != null) {
             maxValWidth = Math.max(maxValWidth, font.width(String.valueOf(val.min)));
             maxValWidth = Math.max(maxValWidth, font.width(String.valueOf(val.max)));
@@ -213,7 +213,7 @@ public class CycleSpinner extends Wdgt {
             textX += font.width(labelText);
         }
 
-        String value = isEnabled() ? String.valueOf(getValue()) : "Off";
+        String value = isEnabled() ? String.valueOf(getValue()) : Compat.translatable("wands.toggle.off").getString();
         gui.text(font, value, textX, textY, valueColor, true);
 
         // Only show +/- buttons when enabled

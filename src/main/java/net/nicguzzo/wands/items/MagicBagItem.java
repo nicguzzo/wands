@@ -196,11 +196,11 @@ public class MagicBagItem extends Item {
 
         ItemStack i = MagicBagItem.getItem(stack, level);
         if (i.isEmpty()) {
-            addLine.accept(Compat.literal("Item: None").withStyle(ChatFormatting.GRAY));
+            addLine.accept(Compat.translatable("tooltip.wands.magic_bag.item_none").withStyle(ChatFormatting.GRAY));
         } else {
-            addLine.accept(Compat.literal("Item: ").append(Component.translatable(i.getItem().getDescriptionId())).withStyle(ChatFormatting.GRAY));
+            addLine.accept(Compat.translatable("tooltip.wands.magic_bag.item", Component.translatable(i.getItem().getDescriptionId())).withStyle(ChatFormatting.GRAY));
         }
-        addLine.accept(Compat.literal("Total: " + MagicBagItem.getTotal(stack)).withStyle(ChatFormatting.GRAY));
+        addLine.accept(Compat.translatable("tooltip.wands.magic_bag.total", MagicBagItem.getTotal(stack)).withStyle(ChatFormatting.GRAY));
     }
 
     @Override
@@ -211,7 +211,8 @@ public class MagicBagItem extends Item {
         if (!itemStack.isEmpty() && itemStack.getItem() instanceof MagicBagItem) {
             ItemStack item = MagicBagItem.getItem(itemStack, level);
             if (!item.isEmpty()) {
-                return Compat.literal("Bag of ").append(Component.translatable(item.getItem().getDescriptionId() )).append(" - Tier " + (tier.ordinal() + 1));
+                return Compat.translatable("item.wands.magic_bag.named",
+                        Component.translatable(item.getItem().getDescriptionId()), tier.ordinal() + 1);
             }
         }
         return super.getName(itemStack);

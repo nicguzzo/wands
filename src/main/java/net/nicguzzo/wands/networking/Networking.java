@@ -586,7 +586,7 @@ public class Networking {
                     if (player.containerMenu != player.inventoryMenu) {
                         player.containerMenu.broadcastChanges();
                     }
-                    Compat.displayClientMessage(player, Compat.literal("Saved " + wand.copy_paste_buffer.size() + " blocks to Blueprint"), true);
+                    Compat.displayClientMessage(player, Compat.translatable("wands.message.saved_to_blueprint", wand.copy_paste_buffer.size()), true);
                 }
                 break;
             }
@@ -665,7 +665,7 @@ public class Networking {
                             if (wand.player_data != null) {
                                 SendPlayerData(player, wand.player_data);
                             }
-                            Compat.displayClientMessage(player, Compat.literal("Saved " + wand.copy_paste_buffer.size() + " blocks to Blueprint"), true);
+                            Compat.displayClientMessage(player, Compat.translatable("wands.message.saved_to_blueprint", wand.copy_paste_buffer.size()), true);
                         }
                     }
                 }

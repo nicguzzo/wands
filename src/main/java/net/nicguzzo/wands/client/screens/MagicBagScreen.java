@@ -48,10 +48,10 @@ public class MagicBagScreen extends AbstractContainerScreen<MagicBagMenu> {
             this.tier=((MagicBagItem)bag_item).tier;
         }
         help=List.of(
-                Compat.literal("shift click to load/unload"),
-                Compat.literal("left click to unload 1 item"),
-                Compat.literal("right click to unload 1 stack"),
-                Compat.literal("click when total is 0 to clear the item")
+                Compat.translatable("screen.wands.magic_bag.help.shift_click"),
+                Compat.translatable("screen.wands.magic_bag.help.left_click"),
+                Compat.translatable("screen.wands.magic_bag.help.right_click"),
+                Compat.translatable("screen.wands.magic_bag.help.clear")
         );
     }
     //?if >=26.1 {
@@ -102,7 +102,7 @@ public class MagicBagScreen extends AbstractContainerScreen<MagicBagMenu> {
         gui.text(client.font, text2, (width / 2) - w2 / 2, (height / 2) - 32, text_color,false);
 
 
-        Component text3=Compat.literal("help");
+        Component text3=Compat.translatable("screen.wands.magic_bag.help");
         int w3=font.width(text3);
         int x3=(width / 2)-w3/2;
         int y3= (height / 2) - 65;

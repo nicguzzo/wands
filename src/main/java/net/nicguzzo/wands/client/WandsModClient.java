@@ -455,8 +455,11 @@ public class WandsModClient {
                     if (main) {
                         y_off = -font.lineHeight * 3;
                     }
-                    gui.text(font, "Item: " + Component.translatable(bgi.getItem().getDescriptionId()).getString(), (int) x, (int) y + y_off + font.lineHeight, 0xffffffff);
-                    gui.text(font, "Total: " + MagicBagItem.getTotal(s), (int) x, (int) y + y_off + font.lineHeight * 2, 0xffffffff);
+                    String itemLine = bgi.isEmpty()
+                            ? Compat.translatable("tooltip.wands.magic_bag.item_none").getString()
+                            : Compat.translatable("tooltip.wands.magic_bag.item", Component.translatable(bgi.getItem().getDescriptionId())).getString();
+                    gui.text(font, itemLine, (int) x, (int) y + y_off + font.lineHeight, 0xffffffff);
+                    gui.text(font, Compat.translatable("tooltip.wands.magic_bag.total", MagicBagItem.getTotal(s)).getString(), (int) x, (int) y + y_off + font.lineHeight * 2, 0xffffffff);
                 }
                 List<ItemStack> paletteItems = getPaletteItems(paletteStack, client);
                 if (main) {
@@ -548,74 +551,6 @@ public class WandsModClient {
                         if (!p2Val.isEmpty()) p2Text = p2Label + ": " + p2Val;
                     }
 
-                    // FULL-only: mode-specific info
-                    String infoText = "";
-                    if (isFull && wand != null && wand.valid) {
-                        switch (mode) {
-                            case DIRECTION:
-                                int mult = WandProps.getVal(stack, WandProps.Value.MULTIPLIER);
-                                infoText = "pos: " + wand.pos.getX() + ", " + wand.pos.getY() + ", " + wand.pos.getZ() + " x" + mult;
-                                break;
-                            case GRID:
-                                int gm = WandProps.getVal(stack, WandProps.Value.GRIDM);
-                                int gn = WandProps.getVal(stack, WandProps.Value.GRIDN);
-                                int gms = WandProps.getVal(stack, WandProps.Value.GRIDMS);
-                                int gns = WandProps.getVal(stack, WandProps.Value.GRIDNS);
-                                infoText = "Grid " + gm + "x" + gn;
-                                if (gms > 0 || gns > 0) {
-                                    infoText += " Skip " + gms + "x" + gns;
-                                }
-                                break;
-                            case FILL:
-                                int nx = wand.fill_nx + 1;
-                                int ny = wand.fill_ny + 1;
-                                int nz = wand.fill_nz + 1;
-                                infoText = "Volume " + nx + "x" + ny + "x" + nz + " Blocks: " + wand.block_buffer.get_length();
-                                break;
-                            case ROW_COL:
-                                int rowcollim = WandProps.getVal(stack, WandProps.Value.ROWCOLLIM);
-                                infoText = "Blocks: " + wand.block_buffer.get_length();
-                                if (rowcollim > 0) {
-                                    infoText += " Limit: " + rowcollim;
-                                }
-                                break;
-                            case LINE:
-                                infoText = "Blocks: " + wand.block_buffer.get_length();
-                                break;
-                            case AREA:
-                            case VEIN:
-                                int arealim = WandProps.getVal(stack, WandProps.Value.AREALIM);
-                                infoText = "Blocks: " + wand.block_buffer.get_length();
-                                if (arealim > 0) {
-                                    infoText += " Limit: " + arealim;
-                                }
-                                break;
-                            case CIRCLE:
-                            case SPHERE:
-                                infoText = "Radius: " + wand.radius + " N: " + wand.block_buffer.get_length();
-                                break;
-                            case COPY:
-                            case PASTE:
-                                infoText = "Copied Blocks: " + wand.copy_paste_buffer.size();
-                                break;
-                            case BOX:
-                                int tw = WandProps.getVal(stack, WandProps.Value.BOX_W);
-                                int th = WandProps.getVal(stack, WandProps.Value.BOX_H);
-                                int td = WandProps.getVal(stack, WandProps.Value.BOX_DEPTH);
-                                infoText = "Size " + tw + "x" + th + "x" + td;
-                                break;
-                            case BLAST:
-                                int blastRad = WandProps.getVal(stack, WandProps.Value.BLASTRAD);
-                                infoText = "Radius: " + blastRad;
-                                break;
-                            case ROCK:
-                                int rockRad = WandProps.getVal(stack, WandProps.Value.ROCK_RADIUS);
-                                int rockNoise = WandProps.getVal(stack, WandProps.Value.ROCK_NOISE);
-                                infoText = "Radius: " + rockRad + " Noise: " + rockNoise;
-                                break;
-                        }
-                    }
-
                     // FULL-only: clear, undo/redo
                     boolean showClear = isFull && wand != null && (wand.getP1() != null || wand.block_buffer.get_length() > 0);
                     String clearKey = showClear ? getKeyName(WandsMod.WandKeys.CLEAR) : "";
@@ -636,12 +571,12 @@ public class WandsModClient {
                         if (!activeBpId.isEmpty() && client.player != null) {
                             InventoryManager.BlueprintEntry bpEntry = InventoryManager.findBlueprintById(client.player, activeBpId);
                             if (bpEntry != null) {
-                                blueprintStr = "BP: " + BlueprintItem.getDisplayLabel(bpEntry.stack);
+                                blueprintStr = Compat.translatable("wands.hud.blueprint_active", BlueprintItem.getDisplayLabel(bpEntry.stack)).getString();
                             } else {
-                                blueprintStr = "BP: Copied (" + wand.copy_paste_buffer.size() + ")";
+                                blueprintStr = Compat.translatable("wands.hud.blueprint_copied", wand.copy_paste_buffer.size()).getString();
                             }
                         } else {
-                            blueprintStr = "BP: Copied (" + wand.copy_paste_buffer.size() + ")";
+                            blueprintStr = Compat.translatable("wands.hud.blueprint_copied", wand.copy_paste_buffer.size()).getString();
                         }
                     }
 
@@ -655,7 +590,7 @@ public class WandsModClient {
                     if (showRotation) lineCount++;
                     if (!p1Text.isEmpty()) lineCount++;
                     if (!p2Text.isEmpty()) lineCount++;
-                    if (isFull && !infoText.isEmpty()) lineCount++;
+                    if (isFull && wand != null && wand.valid) lineCount++;
                     if (showBlueprint) lineCount++;
                     if (showPin) lineCount++;
                     if (pinIsActive) lineCount++; // Move pin
@@ -665,11 +600,14 @@ public class WandsModClient {
                     lineCount++; // Settings
 
                     // Calculate max width
-                    String modeText = modeStr + " [" + modeKey + ", hold " + modeKey + "]";
+                    String modeHint = Compat.translatable("wands.hud.hint_hold", modeKey, modeKey).getString();
+                    String blueprintHint = Compat.translatable("wands.hud.hint_hold", blueprintKey, blueprintKey).getString();
+                    String redoHint = Compat.translatable("wands.hint.shift", undoKey).getString();
+                    String modeText = modeStr + " [" + modeHint + "]";
                     String actionText = showAction ? actionStr + " [" + actionKey + "]" : "";
                     String pinText = showPin ? pinStr + " [" + pinKey + "]" : "";
                     String arrowKeys = getKeyName(WandsMod.WandKeys.M_DEC) + getKeyName(WandsMod.WandKeys.M_INC) + getKeyName(WandsMod.WandKeys.N_INC) + getKeyName(WandsMod.WandKeys.N_DEC);
-                    String vertKeys = "Shift+" + getKeyName(WandsMod.WandKeys.N_INC) + getKeyName(WandsMod.WandKeys.N_DEC);
+                    String vertKeys = Compat.translatable("wands.hint.shift", getKeyName(WandsMod.WandKeys.N_INC) + getKeyName(WandsMod.WandKeys.N_DEC)).getString();
                     String movePinText = movePinStr + " [" + arrowKeys + ", " + vertKeys + "]";
                     String settingsText = settingsStr + " [" + settingsKey + "]";
 
@@ -679,13 +617,13 @@ public class WandsModClient {
                     if (showRotation) maxWidth = Math.max(maxWidth, font.width(rotLabel + " [" + getKeyName(WandsMod.WandKeys.ROTATE) + "]"));
                     if (!p1Text.isEmpty()) maxWidth = Math.max(maxWidth, font.width(p1Text));
                     if (!p2Text.isEmpty()) maxWidth = Math.max(maxWidth, font.width(p2Text));
-                    if (showBlueprint) maxWidth = Math.max(maxWidth, font.width(blueprintStr + " [" + blueprintKey + ", hold " + blueprintKey + "]"));
+                    if (showBlueprint) maxWidth = Math.max(maxWidth, font.width(blueprintStr + " [" + blueprintHint + "]"));
                     if (showPin) maxWidth = Math.max(maxWidth, font.width(pinText));
                     if (pinIsActive) maxWidth = Math.max(maxWidth, font.width(movePinText));
                     if (showClear) maxWidth = Math.max(maxWidth, font.width(clearStr + " [" + clearKey + "]"));
                     if (showUndo) {
                         maxWidth = Math.max(maxWidth, font.width(undoStr + " [" + undoKey + "]"));
-                        maxWidth = Math.max(maxWidth, font.width(redoStr + " [Shift+" + undoKey + "]"));
+                        maxWidth = Math.max(maxWidth, font.width(redoStr + " [" + redoHint + "]"));
                     }
                     if (showCyclePalette) maxWidth = Math.max(maxWidth, font.width(cyclePaletteStr + " [" + cyclePaletteKey + "]"));
                     maxWidth = Math.max(maxWidth, font.width(settingsText));
@@ -705,7 +643,7 @@ public class WandsModClient {
                     currentY += renderPaletteGrid(gui, paletteItems, hudX, currentY, paletteCols, paletteGridH);
 
                     // Mode [V, hold V]
-                    drawHudValueWithHint(gui, font, modeStr, modeKey + ", hold " + modeKey, hudX, currentY);
+                    drawHudValueWithHint(gui, font, modeStr, modeHint, hudX, currentY);
                     currentY += lineSpacing;
 
                     // Action [H]
@@ -744,7 +682,7 @@ public class WandsModClient {
                     }
 
                     // FULL: Mode-specific info
-                    if (isFull && wand != null && wand.valid && !infoText.isEmpty()) {
+                    if (isFull && wand != null && wand.valid) {
                         int lineX = hudX;
                         switch (mode) {
                             case DIRECTION:
@@ -824,7 +762,7 @@ public class WandsModClient {
 
                     // Blueprint [B, hold B]
                     if (showBlueprint) {
-                        drawHudValueWithHint(gui, font, blueprintStr, blueprintKey + ", hold " + blueprintKey, hudX, currentY);
+                        drawHudValueWithHint(gui, font, blueprintStr, blueprintHint, hudX, currentY);
                         currentY += lineSpacing;
                     }
 
@@ -850,7 +788,7 @@ public class WandsModClient {
                     if (showUndo) {
                         drawHudValueWithHint(gui, font, undoStr, undoKey, hudX, currentY);
                         currentY += lineSpacing;
-                        drawHudValueWithHint(gui, font, redoStr, "Shift+" + undoKey, hudX, currentY);
+                        drawHudValueWithHint(gui, font, redoStr, redoHint, hudX, currentY);
                         currentY += lineSpacing;
                     }
 
@@ -869,7 +807,7 @@ public class WandsModClient {
                     int lineSpacing = font.lineHeight + Section.VERTICAL_SPACING;
 
                     String palModeStr = PaletteItem.getModeName(stack).getString();
-                    String palRotateStr = PaletteItem.getRotate(stack) ? "On" : "Off";
+                    String palRotateStr = Compat.translatable(PaletteItem.getRotate(stack) ? "wands.toggle.on" : "wands.toggle.off").getString();
                     String modeLabel = Compat.translatable("wands.hud.mode").getString();
                     String rotateLabel = Compat.translatable("wands.hud.rotate").getString();
                     String cyclePalStr = Compat.translatable("wands.hud.cycle_palette").getString();

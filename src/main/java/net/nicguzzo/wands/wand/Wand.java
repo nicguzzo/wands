@@ -750,9 +750,9 @@ public class Wand {
                 if (mode == Mode.PASTE && placed > 0 && !WandsMod.config.disable_info_messages) {
                     int rem = Math.max(0, pasteRemainingBlocks - placed);
                     if (rem > 0) {
-                        Compat.displayClientMessage(player, Compat.literal("Pasted " + placed + " blocks (" + rem + " remaining)"), true);
+                        Compat.displayClientMessage(player, Compat.translatable("wands.message.pasted_remaining", placed, rem), true);
                     } else if (pasteTotalBlocks > 0) {
-                        Compat.displayClientMessage(player, Compat.literal("Paste complete! (" + placed + " placed)"), true);
+                        Compat.displayClientMessage(player, Compat.translatable("wands.message.paste_complete", placed), true);
                     }
                 }
                 if (!is.isEmpty()) {
