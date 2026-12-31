@@ -153,11 +153,6 @@ public class WandsModClientFabric implements ClientModInitializer {
                 ClientNetworking.ReceiveToastPacket(context.player(),payload.no_tool(),payload.damaged_tool(),payload.needed_tool());
             });
         });
-        ClientPlayNetworking.registerGlobalReceiver(Networking.GlobalSettingsPacket.TYPE, (payload, context) -> {
-            context.client().execute(() -> {
-                ClientNetworking.ReceiveGlobalSettings(context.player(),payload.drop_pos());
-            });
-        });
         //?}else{
         /*ClientPlayNetworking.registerGlobalReceiver(Networking.CONF_PACKET.id(), (client, handler, buf, responseSender) -> {
             float blocks_per_xp = buf.readFloat();
@@ -182,12 +177,6 @@ public class WandsModClientFabric implements ClientModInitializer {
             CompoundTag player_data = buf.readNbt();
             client.execute(() -> {
                 ClientNetworking.ReceivePlayerData(player_data);
-            });
-        });
-        ClientPlayNetworking.registerGlobalReceiver(Networking.GLOBAL_SETTINGS_PACKET.id(), (client, handler, buf, responseSender) -> {
-            boolean drop_pos = buf.readBoolean();
-            client.execute(() -> {
-                ClientNetworking.ReceiveGlobalSettings(client.player, drop_pos);
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(Networking.SND_PACKET.id(), (client, handler, buf, responseSender) -> {

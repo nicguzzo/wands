@@ -28,7 +28,6 @@ import net.nicguzzo.wands.client.render.ClientRender;
 import net.nicguzzo.wands.compat.Compat;
 import net.nicguzzo.wands.config.WandsConfig;
 import net.nicguzzo.wands.utils.WandUtils;
-import net.nicguzzo.wands.wand.PlayerWand;
 import net.nicguzzo.wands.wand.Wand;
 import net.nicguzzo.wands.wand.WandProps;
 
@@ -50,10 +49,6 @@ public class ClientNetworking {
             float prog = buf.readFloat();
             Minecraft client = Minecraft.getInstance();
             ReceiveStatePacket(client.player, mode, slot, xp, levels, prog);
-        } else if (pid.equals(Networking.GLOBAL_SETTINGS_PACKET.id())) {
-            boolean drop_pos = buf.readBoolean();
-            Minecraft client = Minecraft.getInstance();
-            ReceiveGlobalSettings(client.player, drop_pos);
         } else if (pid.equals(Networking.SND_PACKET.id())) {
             BlockPos pos = buf.readBlockPos();
             boolean destroy = buf.readBoolean();
@@ -107,14 +102,6 @@ public class ClientNetworking {
         ServerData srv = Minecraft.getInstance().getCurrentServer();
         if (srv != null) {
             WandsConfig.applyServerOverrides(blocks_per_xp, destroy_in_survival_drop, survival_unenchanted_drops, mend_tools);
-        }
-    }
-    static public void ReceiveGlobalSettings(Player player,boolean drop_pos) {
-        if (player != null) {
-             Wand wand = PlayerWand.get(player);
-             if (wand != null) {
-                 wand.drop_on_player = drop_pos;
-             }
         }
     }
     static public void ReceiveSndPacket(Player player,BlockPos pos, boolean destroy, ItemStack item_stack, int i_sound ) {
