@@ -1,5 +1,7 @@
 package net.nicguzzo.wands.wand;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -11,7 +13,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -1348,6 +1353,39 @@ public class WandGameTests implements FabricGameTest {
             test.assertBlockPresent(Blocks.STRIPPED_OAK_LOG, log2);
         } finally {
             snapshot.restore(cfg);
+        }
+        test.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void globalSettingsPacketIsRegisteredC2SAndUpdatesServerWand(GameTestHelper test) {
+        var player = player(test, GameType.SURVIVAL);
+        Wand wand = PlayerWand.get(player);
+        test.assertTrue(wand != null, "PlayerWand should be initialized on join");
+        test.assertTrue(wand.drop_on_player, "drop_on_player should default to true");
+
+        var serverboundCodec = GameProtocols.SERVERBOUND_TEMPLATE
+                .bind(buf -> new RegistryFriendlyByteBuf(buf, test.getLevel().registryAccess()))
+                .codec();
+        ByteBuf wire = Unpooled.buffer();
+        try {
+            serverboundCodec.encode(wire, new ServerboundCustomPayloadPacket(new Networking.GlobalSettingsPacket(false)));
+            var decoded = serverboundCodec.decode(wire);
+            test.assertTrue(decoded instanceof ServerboundCustomPayloadPacket,
+                    "Expected ServerboundCustomPayloadPacket");
+            var payload = ((ServerboundCustomPayloadPacket) decoded).payload();
+            test.assertTrue(payload instanceof Networking.GlobalSettingsPacket,
+                    "GlobalSettingsPacket decoded as " + payload.getClass().getName() + " instead of GlobalSettingsPacket");
+            Networking.GlobalSettingsPacket gs = (Networking.GlobalSettingsPacket) payload;
+            test.assertFalse(gs.drop_pos(), "Decoded drop_pos should be false");
+
+            Networking.ReceiveGlobalSettings(player, gs.drop_pos());
+            test.assertFalse(wand.drop_on_player, "ReceiveGlobalSettings(false) should set drop_on_player to false");
+
+            Networking.ReceiveGlobalSettings(player, true);
+            test.assertTrue(wand.drop_on_player, "ReceiveGlobalSettings(true) should set drop_on_player to true");
+        } finally {
+            wire.release();
         }
         test.succeed();
     }

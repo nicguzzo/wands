@@ -57,13 +57,13 @@ public class Networking {
     static public RcId POS_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "pos_packet");
     static public RcId SYNC_ROCK_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "sync_rock_packet");
     static public RcId BLUEPRINT_ACTION_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "blueprint_action_packet");
+    static public RcId GLOBAL_SETTINGS_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "global_settings_packet");
     public static final int SYNC_BLUEPRINT_IDS = 6;
 
     //S2C
     static public RcId SND_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "sound_packet");
     static public RcId TOAST_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "toast_packet");
     static public RcId CONF_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "conf_packet");
-    static public RcId GLOBAL_SETTINGS_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "global_settings_packet");
     static public RcId PLAYER_DATA_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "player_data_packet");
     static public RcId STATE_PACKET = RcId.fromNamespaceAndPath(WandsMod.MOD_ID, "state_packet");
 
@@ -679,6 +679,15 @@ public class Networking {
         }
     }
 
+    public static void ReceiveGlobalSettings(Player player, boolean drop_pos) {
+        if (player != null) {
+            Wand wand = PlayerWand.get(player);
+            if (wand != null) {
+                wand.drop_on_player = drop_pos;
+            }
+        }
+    }
+
     public static void RegisterS2C() {
         //?if >= 1.20.5 {
             //?if fabric {
@@ -687,7 +696,6 @@ public class Networking {
             PayloadTypeRegistry.clientboundPlay().register(Networking.ToastPacket.TYPE, Networking.ToastPacket.STREAM_CODEC);
             PayloadTypeRegistry.clientboundPlay().register(Networking.StatePacket.TYPE, Networking.StatePacket.STREAM_CODEC);
             PayloadTypeRegistry.clientboundPlay().register(Networking.PlayerDataPacket.TYPE, Networking.PlayerDataPacket.STREAM_CODEC);
-            PayloadTypeRegistry.clientboundPlay().register(Networking.GlobalSettingsPacket.TYPE, Networking.GlobalSettingsPacket.STREAM_CODEC);
             //?}
         //?}else{
 
@@ -702,6 +710,7 @@ public class Networking {
                 PayloadTypeRegistry.serverboundPlay().register(Networking.KbPacket.TYPE, Networking.KbPacket.STREAM_CODEC);
                 PayloadTypeRegistry.serverboundPlay().register(Networking.WandPacket.TYPE, Networking.WandPacket.STREAM_CODEC);
                 PayloadTypeRegistry.serverboundPlay().register(Networking.BlueprintActionPacket.TYPE, Networking.BlueprintActionPacket.STREAM_CODEC);
+                PayloadTypeRegistry.serverboundPlay().register(Networking.GlobalSettingsPacket.TYPE, Networking.GlobalSettingsPacket.STREAM_CODEC);
 
                 ServerPlayNetworking.registerGlobalReceiver(Networking.SyncRockPacket.TYPE,(payload, context) -> {
                     context.server().execute(()->{
@@ -736,6 +745,11 @@ public class Networking {
                 ServerPlayNetworking.registerGlobalReceiver(Networking.BlueprintActionPacket.TYPE,(payload, context) -> {
                     context.server().execute(()->{
                         Networking.ReceiveBlueprintAction(context.player(), payload.action(), payload.arg1(), payload.arg2());
+                    });
+                });
+                ServerPlayNetworking.registerGlobalReceiver(Networking.GlobalSettingsPacket.TYPE,(payload, context) -> {
+                    context.server().execute(()->{
+                        Networking.ReceiveGlobalSettings(context.player(), payload.drop_pos());
                     });
                 });
             //?}
@@ -810,6 +824,12 @@ public class Networking {
                     Networking.ReceiveWandPacket(player, item);
                 });
             });
+            ServerPlayNetworking.registerGlobalReceiver(Networking.GLOBAL_SETTINGS_PACKET.id(), (server,player, handler, buf, responseSender) -> {
+                boolean drop_pos = buf.readBoolean();
+                server.execute(() -> {
+                    Networking.ReceiveGlobalSettings(player, drop_pos);
+                });
+            });
             //?}
         *///?}
     }
@@ -849,6 +869,11 @@ public class Networking {
                     Networking.ReceiveBlueprintAction((net.minecraft.server.level.ServerPlayer)context.player(), payload.action(), payload.arg1(), payload.arg2());
                 });
             });
+            registrar.playToServer(Networking.GlobalSettingsPacket.TYPE, Networking.GlobalSettingsPacket.STREAM_CODEC, (payload, context) -> {
+                context.enqueueWork(()->{
+                    Networking.ReceiveGlobalSettings(context.player(), payload.drop_pos());
+                });
+            });
         }
 
         public static void RegisterNeoForgeS2C(net.neoforged.neoforge.network.registration.PayloadRegistrar registrar) {
@@ -886,11 +911,6 @@ public class Networking {
             registrar.playToClient(Networking.ToastPacket.TYPE, Networking.ToastPacket.STREAM_CODEC, (payload, context) -> {
                 context.enqueueWork(() -> {
                     net.nicguzzo.wands.networking.ClientNetworking.ReceiveToastPacket(context.player(), payload.no_tool(), payload.damaged_tool(), payload.needed_tool());
-                });
-            });
-            registrar.playToClient(Networking.GlobalSettingsPacket.TYPE, Networking.GlobalSettingsPacket.STREAM_CODEC, (payload, context) -> {
-                context.enqueueWork(() -> {
-                    net.nicguzzo.wands.networking.ClientNetworking.ReceiveGlobalSettings(context.player(), payload.drop_pos());
                 });
             });
         }
@@ -970,6 +990,9 @@ public class Networking {
                         String arg1 = buf.readUtf();
                         String arg2 = buf.readUtf();
                         Networking.ReceiveBlueprintAction(player, action, arg1, arg2);
+                    } else if (pid.equals(Networking.GLOBAL_SETTINGS_PACKET.id())) {
+                        boolean drop_pos = buf.readBoolean();
+                        Networking.ReceiveGlobalSettings(player, drop_pos);
                     }
                 } else {
                     ClientNetworking.receiveForgePacket(pid, buf);
